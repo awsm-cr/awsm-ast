@@ -1,5 +1,22 @@
+# WebAssembly 128-bit SIMD and Relaxed SIMD AST instruction definitions.
+#
+# Reopens `Awsm::AST` to define `SimdOpcode` and concrete `Instruction`
+# subclasses for `0xFD`-prefixed SIMD operations.
+#
+# ```
+# inst = Awsm::AST::SimdInstruction.new(Awsm::AST::SimdOpcode::I32x4Add)
+# inst.simd_opcode.to_name # => "i32x4.add"
+# ```
 module Awsm::AST
   # 0xFD-prefixed SIMD (Wasm 2.0) and Relaxed SIMD (Wasm 3.0) opcodes.
+  #
+  # Represents 128-bit vector (`v128`) memory, lane, bitwise, comparison,
+  # arithmetic, conversion, and relaxed SIMD operations.
+  #
+  # ```
+  # op = Awsm::AST::SimdOpcode.from_name("i32x4.add")
+  # op.try(&.to_name) # => "i32x4.add"
+  # ```
   enum SimdOpcode : UInt32
     # Memory load/store
     V128Load          = 0x00
@@ -293,14 +310,33 @@ module Awsm::AST
     I16x8RelaxedDotI8x16I7x16S    = 0x112
     I32x4RelaxedDotI8x16I7x16AddS = 0x113
 
+    # Parses a WAT text format name into a `SimdOpcode`.
+    #
+    # Returns the matching `SimdOpcode`, or `nil` if *name* is not recognized.
+    #
+    # - *name* : WAT instruction mnemonic (e.g., `"i32x4.add"`)
+    #
+    # ```
+    # Awsm::AST::SimdOpcode.from_name("v128.and") # => Awsm::AST::SimdOpcode::V128And
+    # Awsm::AST::SimdOpcode.from_name("unknown")  # => nil
+    # ```
     def self.from_name(name : String) : SimdOpcode?
       SIMD_NAME_TO_OPCODE[name]?
     end
 
+    # Converts this SIMD opcode to its WebAssembly Text (WAT) format name.
+    #
+    # Returns the WAT mnemonic string, or `"simd_0x<hex>"` if unmapped.
+    #
+    # ```
+    # Awsm::AST::SimdOpcode::I32x4Add.to_name # => "i32x4.add"
+    # ```
     def to_name : String
       SIMD_OPCODE_TO_NAME[self]? || "simd_0x#{value.to_s(16)}"
     end
 
+    # Returns `true` if this opcode is a SIMD memory load or store operation
+    # taking a `MemArg` immediate (excluding lane load/store ops).
     def mem_op? : Bool
       case self
       when .v128_load?, .v128_load8x8_s?, .v128_load8x8_u?,
@@ -313,6 +349,8 @@ module Awsm::AST
       end
     end
 
+    # Returns `true` if this opcode is a SIMD memory lane load or store
+    # operation taking both a `MemArg` and a lane index immediate.
     def mem_lane_op? : Bool
       case self
       when .v128_load8_lane?, .v128_load16_lane?, .v128_load32_lane?, .v128_load64_lane?,
@@ -323,6 +361,8 @@ module Awsm::AST
       end
     end
 
+    # Returns `true` if this opcode is a lane extraction or replacement
+    # operation taking a single lane index immediate.
     def lane_op? : Bool
       case self
       when .i8x16_extract_lane_s?, .i8x16_extract_lane_u?, .i8x16_replace_lane?,
@@ -600,59 +640,142 @@ module Awsm::AST
 
   SIMD_OPCODE_TO_NAME = SIMD_NAME_TO_OPCODE.invert
 
-  # Simple SIMD instruction (no immediate operands)
+  # Simple SIMD instruction with no immediate operands.
+  #
+  # Represents `0xFD`-prefixed vector arithmetic, comparison, bitwise, splat,
+  # conversion, and relaxed SIMD instructions that operate purely on stack values.
+  #
+  # ```
+  # inst = Awsm::AST::SimdInstruction.new(Awsm::AST::SimdOpcode::I32x4Add)
+  # inst.simd_opcode # => Awsm::AST::SimdOpcode::I32x4Add
+  # ```
   class SimdInstruction < Instruction
+    # The SIMD opcode identifying the operation
     getter simd_opcode : SimdOpcode
 
+    # Creates a new simple SIMD instruction.
+    #
+    # - *simd_opcode* : The `SimdOpcode` for this instruction
     def initialize(@simd_opcode : SimdOpcode)
       super(Opcode::Nop)
     end
   end
 
-  # v128.const instruction with 16-byte immediate
+  # Constant 128-bit vector instruction (`v128.const`).
+  #
+  # Pushes a 16-byte literal vector constant onto the stack.
+  #
+  # ```
+  # bytes = StaticArray(UInt8, 16).new(0_u8)
+  # inst = Awsm::AST::SimdConstInstruction.new(bytes)
+  # ```
   class SimdConstInstruction < Instruction
+    # The 16-byte vector constant immediate
     getter bytes : StaticArray(UInt8, 16)
 
+    # Creates a new `v128.const` instruction.
+    #
+    # - *bytes* : 16-byte immediate payload
     def initialize(@bytes : StaticArray(UInt8, 16))
       super(Opcode::Nop)
     end
   end
 
-  # i8x16.shuffle instruction with 16 lane indices (0..31)
+  # Byte shuffle instruction (`i8x16.shuffle`).
+  #
+  # Constructs a new `v128` by selecting 16 bytes from two input vectors using
+  # 16 immediate lane indices in the range `0..31`.
+  #
+  # ```
+  # lanes = StaticArray(UInt8, 16).new { |i| i.to_u8 }
+  # inst = Awsm::AST::SimdShuffleInstruction.new(lanes)
+  # ```
   class SimdShuffleInstruction < Instruction
+    # The 16 immediate lane indices (each in `0..31`)
     getter lanes : StaticArray(UInt8, 16)
 
+    # Creates a new `i8x16.shuffle` instruction.
+    #
+    # - *lanes* : 16 lane indices selecting bytes from the two input vectors
     def initialize(@lanes : StaticArray(UInt8, 16))
       super(Opcode::Nop)
     end
   end
 
-  # SIMD extract_lane / replace_lane instruction
+  # SIMD lane extraction or replacement instruction.
+  #
+  # Represents `extract_lane` and `replace_lane` instructions across all vector
+  # lane shapes (`i8x16`, `i16x8`, `i32x4`, `i64x2`, `f32x4`, `f64x2`).
+  #
+  # ```
+  # inst = Awsm::AST::SimdLaneInstruction.new(Awsm::AST::SimdOpcode::I32x4ExtractLane, 2_u8)
+  # inst.lane # => 2_u8
+  # ```
   class SimdLaneInstruction < Instruction
+    # The SIMD lane opcode
     getter simd_opcode : SimdOpcode
+    # Zero-based lane index immediate
     getter lane : UInt8
 
+    # Creates a new SIMD lane instruction.
+    #
+    # - *simd_opcode* : The lane extraction or replacement `SimdOpcode`
+    # - *lane* : Zero-based lane index immediate
     def initialize(@simd_opcode : SimdOpcode, @lane : UInt8)
       super(Opcode::Nop)
     end
   end
 
-  # SIMD memory load/store instruction
+  # SIMD memory load or store instruction.
+  #
+  # Represents `v128.load`, widening/splat/zero-extending vector loads, and
+  # `v128.store` instructions that take a `MemArg` immediate.
+  #
+  # ```
+  # memarg = Awsm::AST::MemArg.new(align: 4_u32, offset: 0)
+  # inst = Awsm::AST::SimdMemInstruction.new(Awsm::AST::SimdOpcode::V128Load, memarg)
+  # ```
   class SimdMemInstruction < Instruction
+    # The SIMD memory opcode
     getter simd_opcode : SimdOpcode
+    # Memory alignment, offset, and memory index immediate
     getter memarg : MemArg
 
+    # Creates a new SIMD memory instruction.
+    #
+    # - *simd_opcode* : The SIMD memory load or store `SimdOpcode`
+    # - *memarg* : Memory argument specifying alignment, offset, and memory index
     def initialize(@simd_opcode : SimdOpcode, @memarg : MemArg)
       super(Opcode::Nop)
     end
   end
 
-  # SIMD memory lane load/store instruction
+  # SIMD memory lane load or store instruction.
+  #
+  # Represents `v128.load*_lane` and `v128.store*_lane` instructions that load
+  # or store a single lane between linear memory and a `v128` vector.
+  #
+  # ```
+  # memarg = Awsm::AST::MemArg.new(align: 2_u32, offset: 0)
+  # inst = Awsm::AST::SimdMemLaneInstruction.new(
+  #   Awsm::AST::SimdOpcode::V128Load32Lane,
+  #   memarg,
+  #   1_u8
+  # )
+  # ```
   class SimdMemLaneInstruction < Instruction
+    # The SIMD memory lane opcode
     getter simd_opcode : SimdOpcode
+    # Memory alignment, offset, and memory index immediate
     getter memarg : MemArg
+    # Target lane index immediate
     getter lane : UInt8
 
+    # Creates a new SIMD memory lane instruction.
+    #
+    # - *simd_opcode* : The SIMD memory lane `SimdOpcode`
+    # - *memarg* : Memory argument specifying alignment, offset, and memory index
+    # - *lane* : Zero-based lane index immediate
     def initialize(@simd_opcode : SimdOpcode, @memarg : MemArg, @lane : UInt8)
       super(Opcode::Nop)
     end

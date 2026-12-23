@@ -14,6 +14,11 @@ require "json"
 # - Reference instructions (ref.null, ref.func)
 # - Table instructions (table.get, table.set)
 # - Bulk memory and table operations (memory.copy, table.init, etc.)
+#
+# ```
+# inst = Awsm::AST::SimpleInstruction.new(Awsm::AST::Opcode::I32Add)
+# inst.opcode.to_name # => "i32.add"
+# ```
 module Awsm::AST
   # WebAssembly instruction opcodes.
   #
@@ -23,7 +28,7 @@ module Awsm::AST
   #
   # ```
   # # Get opcode for i32.add
-  # opcode = Opcode::I32Add
+  # opcode = Awsm::AST::Opcode::I32Add
   #
   # # Convert to WAT text format
   # opcode.to_name # => "i32.add"
@@ -269,7 +274,7 @@ module Awsm::AST
   #
   # ```
   # # Get FC opcode for memory.copy
-  # fc_opcode = FcOpcode::MemoryCopy
+  # fc_opcode = Awsm::AST::FcOpcode::MemoryCopy
   #
   # # Convert to WAT text format
   # fc_opcode.to_name # => "memory.copy"
@@ -301,9 +306,11 @@ module Awsm::AST
 
     # Converts the FC opcode to its WebAssembly Text (WAT) format name.
     #
+    # Returns the WAT mnemonic string for this opcode.
+    #
     # ```
-    # FcOpcode::MemoryCopy.to_name # => "memory.copy"
-    # FcOpcode::TableInit.to_name  # => "table.init"
+    # Awsm::AST::FcOpcode::MemoryCopy.to_name # => "memory.copy"
+    # Awsm::AST::FcOpcode::TableInit.to_name  # => "table.init"
     # ```
     def to_name : String
       case self
@@ -332,11 +339,13 @@ module Awsm::AST
 
     # Parses a WAT text format name to an FC opcode.
     #
-    # Returns `nil` if the name doesn't match any FC opcode.
+    # Returns the matching `FcOpcode`, or `nil` if *name* doesn't match any FC opcode.
+    #
+    # - *name* : WAT mnemonic string (e.g., `"memory.copy"`)
     #
     # ```
-    # FcOpcode.from_name("memory.copy") # => FcOpcode::MemoryCopy
-    # FcOpcode.from_name("unknown")     # => nil
+    # Awsm::AST::FcOpcode.from_name("memory.copy") # => Awsm::AST::FcOpcode::MemoryCopy
+    # Awsm::AST::FcOpcode.from_name("unknown")     # => nil
     # ```
     def self.from_name(name : String) : FcOpcode?
       case name
@@ -364,13 +373,21 @@ module Awsm::AST
     end
   end
 
+  # WAT name conversion helpers for `Opcode`.
+  #
+  # ```
+  # op = Awsm::AST::Opcode.from_name("i32.add")
+  # op.try(&.to_name) # => "i32.add"
+  # ```
   enum Opcode
     # Converts the opcode to its WebAssembly Text (WAT) format name.
     #
+    # Returns the WAT mnemonic string for this opcode.
+    #
     # ```
-    # Opcode::I32Add.to_name     # => "i32.add"
-    # Opcode::LocalGet.to_name   # => "local.get"
-    # Opcode::MemoryGrow.to_name # => "memory.grow"
+    # Awsm::AST::Opcode::I32Add.to_name     # => "i32.add"
+    # Awsm::AST::Opcode::LocalGet.to_name   # => "local.get"
+    # Awsm::AST::Opcode::MemoryGrow.to_name # => "memory.grow"
     # ```
     def to_name : String
       case self
@@ -581,12 +598,14 @@ module Awsm::AST
 
     # Parses a WAT text format name to an opcode.
     #
-    # Returns `nil` if the name doesn't match any opcode.
+    # Returns the matching `Opcode`, or `nil` if *name* doesn't match any opcode.
+    #
+    # - *name* : WAT mnemonic string (e.g., `"i32.add"`)
     #
     # ```
-    # Opcode.from_name("i32.add")   # => Opcode::I32Add
-    # Opcode.from_name("local.get") # => Opcode::LocalGet
-    # Opcode.from_name("unknown")   # => nil
+    # Awsm::AST::Opcode.from_name("i32.add")   # => Awsm::AST::Opcode::I32Add
+    # Awsm::AST::Opcode.from_name("local.get") # => Awsm::AST::Opcode::LocalGet
+    # Awsm::AST::Opcode.from_name("unknown")   # => nil
     # ```
     def self.from_name(name : String) : Opcode?
       case name
@@ -808,6 +827,11 @@ module Awsm::AST
   end
 
   # Kind of block type for structured control flow.
+  #
+  # ```
+  # kind = Awsm::AST::BlockTypeKind::Empty
+  # kind.empty? # => true
+  # ```
   enum BlockTypeKind
     # No result type (void)
     Empty
@@ -827,13 +851,13 @@ module Awsm::AST
   #
   # ```
   # # Empty block (no results)
-  # bt = BlockType.empty
+  # bt = Awsm::AST::BlockType.empty
   #
   # # Block returning i32
-  # bt = BlockType.value(Types::ValueType::I32)
+  # bt = Awsm::AST::BlockType.value(Awsm::Types::ValueType::I32)
   #
   # # Block with multi-value signature from type section
-  # bt = BlockType.type_idx(0)
+  # bt = Awsm::AST::BlockType.type_idx(0_u32)
   # ```
   struct BlockType
     # Kind of block type
@@ -846,21 +870,35 @@ module Awsm::AST
     getter result_types : Array(Types::ValueType)?
 
     # Creates an empty block type (no results).
+    #
+    # Returns a `BlockType` with kind `BlockTypeKind::Empty`.
     def self.empty : BlockType
       new(BlockTypeKind::Empty, nil, nil, nil)
     end
 
     # Creates a block type with a single value type result.
+    #
+    # - *vt* : Result value type
+    #
+    # Returns a `BlockType` with kind `BlockTypeKind::ValueType`.
     def self.value(vt : Types::ValueType) : BlockType
       new(BlockTypeKind::ValueType, vt, nil, nil)
     end
 
     # Creates a block type referencing a function type by index.
+    #
+    # - *idx* : Index into the module's type section
+    #
+    # Returns a `BlockType` with kind `BlockTypeKind::TypeIndex`.
     def self.type_idx(idx : UInt32) : BlockType
       new(BlockTypeKind::TypeIndex, nil, idx, nil)
     end
 
     # Creates a block type with inline multi-value results (text format).
+    #
+    # - *types* : Ordered list of result value types
+    #
+    # Returns a `BlockType` with kind `BlockTypeKind::MultiValue`.
     def self.multi_value(types : Array(Types::ValueType)) : BlockType
       new(BlockTypeKind::MultiValue, nil, nil, types)
     end
@@ -868,6 +906,9 @@ module Awsm::AST
     private def initialize(@kind, @value_type, @type_index, @result_types)
     end
 
+    # Serializes this block type to JSON.
+    #
+    # - *json* : The JSON builder to write to
     def to_json(json : JSON::Builder) : Nil
       json.object do
         json.field "kind", @kind.to_s
@@ -886,7 +927,7 @@ module Awsm::AST
   #
   # ```
   # # Load with natural alignment (4 bytes) and offset 8
-  # memarg = MemArg.new(align: 2, offset: 8)
+  # memarg = Awsm::AST::MemArg.new(align: 2_u32, offset: 8)
   # ```
   struct MemArg
     # Alignment hint (power of 2, e.g., 0=1 byte, 1=2 bytes, 2=4 bytes)
@@ -905,6 +946,9 @@ module Awsm::AST
       @offset = offset.to_u64
     end
 
+    # Serializes this memory argument to JSON.
+    #
+    # - *json* : The JSON builder to write to
     def to_json(json : JSON::Builder) : Nil
       json.object do
         json.field "align", @align
@@ -919,12 +963,24 @@ module Awsm::AST
   # Instructions are the executable components of WebAssembly. Each instruction
   # has an opcode and may have immediate operands. The base `Instruction` class
   # is abstract; concrete instruction types extend it with specific operands.
+  #
+  # ```
+  # inst : Awsm::AST::Instruction = Awsm::AST::SimpleInstruction.new(Awsm::AST::Opcode::Nop)
+  # inst.opcode # => Awsm::AST::Opcode::Nop
+  # ```
   abstract class Instruction
+    # Opcode identifying this instruction
     getter opcode : Opcode
 
+    # Creates an instruction with the given *opcode*.
+    #
+    # - *opcode* : The instruction's `Opcode`
     def initialize(@opcode)
     end
 
+    # Serializes this instruction to JSON.
+    #
+    # - *json* : The JSON builder to write to
     def to_json(json : JSON::Builder) : Nil
       json.object do
         json.field "opcode", @opcode.to_name
@@ -938,8 +994,15 @@ module Awsm::AST
   # arithmetic operations, comparisons, and simple control flow.
   #
   # Examples: nop, drop, i32.add, i32.eqz, return
+  #
+  # ```
+  # add = Awsm::AST::SimpleInstruction.new(Awsm::AST::Opcode::I32Add)
+  # add.opcode # => Awsm::AST::Opcode::I32Add
+  # ```
   class SimpleInstruction < Instruction
-    # Creates a simple instruction with the given opcode.
+    # Creates a simple instruction with the given *opcode*.
+    #
+    # - *opcode* : The instruction's `Opcode`
     def initialize(opcode : Opcode)
       super(opcode)
     end
@@ -953,10 +1016,10 @@ module Awsm::AST
   #
   # ```
   # # Block returning i32
-  # block = BlockInstruction.new(
-  #   Opcode::Block,
-  #   BlockType.value(Types::ValueType::I32),
-  #   [I32ConstInstruction.new(42)]
+  # block = Awsm::AST::BlockInstruction.new(
+  #   Awsm::AST::Opcode::Block,
+  #   Awsm::AST::BlockType.value(Awsm::Types::ValueType::I32),
+  #   [Awsm::AST::I32ConstInstruction.new(42)] of Awsm::AST::Instruction
   # )
   # ```
   class BlockInstruction < Instruction
@@ -966,10 +1029,17 @@ module Awsm::AST
     getter body : Array(Instruction)
 
     # Creates a block or loop instruction.
+    #
+    # - *opcode* : Either `Opcode::Block` or `Opcode::Loop`
+    # - *block_type* : Signature of the structured block
+    # - *body* : Instructions executed inside the block
     def initialize(opcode : Opcode, @block_type, @body)
       super(opcode)
     end
 
+    # Serializes this block instruction to JSON.
+    #
+    # - *json* : The JSON builder to write to
     def to_json(json : JSON::Builder) : Nil
       json.object do
         json.field "opcode", @opcode.to_name
@@ -986,10 +1056,10 @@ module Awsm::AST
   #
   # ```
   # # If-else returning i32
-  # if_inst = IfInstruction.new(
-  #   BlockType.value(Types::ValueType::I32),
-  #   [I32ConstInstruction.new(1)], # then branch
-  #   [I32ConstInstruction.new(0)]  # else branch
+  # if_inst = Awsm::AST::IfInstruction.new(
+  #   Awsm::AST::BlockType.value(Awsm::Types::ValueType::I32),
+  #   [Awsm::AST::I32ConstInstruction.new(1)] of Awsm::AST::Instruction, # then branch
+  #   [Awsm::AST::I32ConstInstruction.new(0)] of Awsm::AST::Instruction  # else branch
   # )
   # ```
   class IfInstruction < Instruction
@@ -1001,10 +1071,17 @@ module Awsm::AST
     getter else_body : Array(Instruction)
 
     # Creates an if instruction.
+    #
+    # - *block_type* : Result signature of the conditional block
+    # - *then_body* : Instructions executed when the condition is non-zero
+    # - *else_body* : Instructions executed when the condition is zero
     def initialize(@block_type, @then_body, @else_body)
       super(Opcode::If)
     end
 
+    # Serializes this if instruction to JSON.
+    #
+    # - *json* : The JSON builder to write to
     def to_json(json : JSON::Builder) : Nil
       json.object do
         json.field "opcode", @opcode.to_name
@@ -1020,20 +1097,26 @@ module Awsm::AST
   #
   # ```
   # # Branch to the innermost enclosing block
-  # br = BrInstruction.new(Opcode::Br, 0)
+  # br = Awsm::AST::BrInstruction.new(Awsm::AST::Opcode::Br, 0_u32)
   #
   # # Conditional branch
-  # br_if = BrInstruction.new(Opcode::BrIf, 0)
+  # br_if = Awsm::AST::BrInstruction.new(Awsm::AST::Opcode::BrIf, 0_u32)
   # ```
   class BrInstruction < Instruction
     # Label index (0 = innermost enclosing block)
     getter label_idx : UInt32
 
     # Creates a branch instruction.
+    #
+    # - *opcode* : Either `Opcode::Br` or `Opcode::BrIf`
+    # - *label_idx* : Relative target label index
     def initialize(opcode : Opcode, @label_idx)
       super(opcode)
     end
 
+    # Serializes this branch instruction to JSON.
+    #
+    # - *json* : The JSON builder to write to
     def to_json(json : JSON::Builder) : Nil
       json.object do
         json.field "opcode", @opcode.to_name
@@ -1050,7 +1133,7 @@ module Awsm::AST
   #
   # ```
   # # Switch with cases 0, 1, 2, default
-  # br_table = BrTableInstruction.new([0, 1, 2], default_label: 3)
+  # br_table = Awsm::AST::BrTableInstruction.new([0_u32, 1_u32, 2_u32], default_label: 3_u32)
   # ```
   class BrTableInstruction < Instruction
     # Label targets for each case
@@ -1059,10 +1142,16 @@ module Awsm::AST
     getter default_label : UInt32
 
     # Creates a branch table instruction.
+    #
+    # - *labels* : Relative label targets indexed by the stack operand
+    # - *default_label* : Fallback label target when the index is out of bounds
     def initialize(@labels, @default_label)
       super(Opcode::BrTable)
     end
 
+    # Serializes this branch table instruction to JSON.
+    #
+    # - *json* : The JSON builder to write to
     def to_json(json : JSON::Builder) : Nil
       json.object do
         json.field "opcode", @opcode.to_name
@@ -1078,17 +1167,22 @@ module Awsm::AST
   #
   # ```
   # # Call function at index 0
-  # call = CallInstruction.new(0)
+  # call = Awsm::AST::CallInstruction.new(0_u32)
   # ```
   class CallInstruction < Instruction
     # Function index to call
     getter func_idx : UInt32
 
     # Creates a call instruction.
+    #
+    # - *func_idx* : Index of the target function in the function index space
     def initialize(@func_idx)
       super(Opcode::Call)
     end
 
+    # Serializes this call instruction to JSON.
+    #
+    # - *json* : The JSON builder to write to
     def to_json(json : JSON::Builder) : Nil
       json.object do
         json.field "opcode", @opcode.to_name
@@ -1104,7 +1198,7 @@ module Awsm::AST
   #
   # ```
   # # Indirect call with type signature 0 from table 0
-  # call_indirect = CallIndirectInstruction.new(type_idx: 0, table_idx: 0)
+  # call_indirect = Awsm::AST::CallIndirectInstruction.new(type_idx: 0_u32, table_idx: 0_u32)
   # ```
   class CallIndirectInstruction < Instruction
     # Type index (function signature)
@@ -1113,10 +1207,16 @@ module Awsm::AST
     getter table_idx : UInt32
 
     # Creates a call_indirect instruction.
+    #
+    # - *type_idx* : Expected function signature index in the type section
+    # - *table_idx* : Table index to look up the callee (defaults to `0_u32`)
     def initialize(@type_idx, @table_idx = 0_u32)
       super(Opcode::CallIndirect)
     end
 
+    # Serializes this indirect call instruction to JSON.
+    #
+    # - *json* : The JSON builder to write to
     def to_json(json : JSON::Builder) : Nil
       json.object do
         json.field "opcode", @opcode.to_name
@@ -1129,15 +1229,24 @@ module Awsm::AST
   # Typed select instruction.
   #
   # Selects one of two values based on a condition, with explicit type annotation.
+  #
+  # ```
+  # sel = Awsm::AST::SelectTypedInstruction.new([Awsm::Types::ValueType::I32])
+  # ```
   class SelectTypedInstruction < Instruction
     # Types of the selected values
     getter types : Array(Types::ValueType)
 
     # Creates a typed select instruction.
+    #
+    # - *types* : Explicit value types of the selected operands
     def initialize(@types)
       super(Opcode::SelectTyped)
     end
 
+    # Serializes this typed select instruction to JSON.
+    #
+    # - *json* : The JSON builder to write to
     def to_json(json : JSON::Builder) : Nil
       json.object do
         json.field "opcode", @opcode.to_name
@@ -1157,17 +1266,23 @@ module Awsm::AST
   #
   # ```
   # # Get local variable at index 0
-  # local_get = VarInstruction.new(Opcode::LocalGet, 0)
+  # local_get = Awsm::AST::VarInstruction.new(Awsm::AST::Opcode::LocalGet, 0_u32)
   # ```
   class VarInstruction < Instruction
     # Variable index (local or global)
     getter index : UInt32
 
     # Creates a variable instruction.
+    #
+    # - *opcode* : Variable access opcode (`LocalGet`, `LocalSet`, `LocalTee`, `GlobalGet`, or `GlobalSet`)
+    # - *index* : Zero-based local or global variable index
     def initialize(opcode : Opcode, @index)
       super(opcode)
     end
 
+    # Serializes this variable instruction to JSON.
+    #
+    # - *json* : The JSON builder to write to
     def to_json(json : JSON::Builder) : Nil
       json.object do
         json.field "opcode", @opcode.to_name
@@ -1179,15 +1294,25 @@ module Awsm::AST
   # Table access instruction.
   #
   # Accesses table elements (table.get, table.set).
+  #
+  # ```
+  # table_get = Awsm::AST::TableInstruction.new(Awsm::AST::Opcode::TableGet, 0_u32)
+  # ```
   class TableInstruction < Instruction
     # Table index
     getter table_idx : UInt32
 
     # Creates a table instruction.
+    #
+    # - *opcode* : Either `Opcode::TableGet` or `Opcode::TableSet`
+    # - *table_idx* : Index of the target table
     def initialize(opcode : Opcode, @table_idx)
       super(opcode)
     end
 
+    # Serializes this table instruction to JSON.
+    #
+    # - *json* : The JSON builder to write to
     def to_json(json : JSON::Builder) : Nil
       json.object do
         json.field "opcode", @opcode.to_name
@@ -1202,9 +1327,9 @@ module Awsm::AST
   #
   # ```
   # # i32.load with 4-byte alignment and offset 8
-  # load = MemoryInstruction.new(
-  #   Opcode::I32Load,
-  #   MemArg.new(align: 2, offset: 8)
+  # load = Awsm::AST::MemoryInstruction.new(
+  #   Awsm::AST::Opcode::I32Load,
+  #   Awsm::AST::MemArg.new(align: 2_u32, offset: 8)
   # )
   # ```
   class MemoryInstruction < Instruction
@@ -1212,10 +1337,16 @@ module Awsm::AST
     getter memarg : MemArg
 
     # Creates a memory load or store instruction.
+    #
+    # - *opcode* : Memory load or store opcode
+    # - *memarg* : Alignment, offset, and memory index parameters
     def initialize(opcode : Opcode, @memarg)
       super(opcode)
     end
 
+    # Serializes this memory instruction to JSON.
+    #
+    # - *json* : The JSON builder to write to
     def to_json(json : JSON::Builder) : Nil
       json.object do
         json.field "opcode", @opcode.to_name
@@ -1227,15 +1358,25 @@ module Awsm::AST
   # Memory size or grow instruction.
   #
   # Queries or modifies the size of linear memory (memory.size, memory.grow).
+  #
+  # ```
+  # mem_size = Awsm::AST::MemorySizeGrowInstruction.new(Awsm::AST::Opcode::MemorySize, 0_u32)
+  # ```
   class MemorySizeGrowInstruction < Instruction
     # Memory index
     getter mem_idx : UInt32
 
     # Creates a memory size or grow instruction.
+    #
+    # - *opcode* : Either `Opcode::MemorySize` or `Opcode::MemoryGrow`
+    # - *mem_idx* : Target memory index (defaults to `0_u32`)
     def initialize(opcode : Opcode, @mem_idx = 0_u32)
       super(opcode)
     end
 
+    # Serializes this memory size/grow instruction to JSON.
+    #
+    # - *json* : The JSON builder to write to
     def to_json(json : JSON::Builder) : Nil
       json.object do
         json.field "opcode", @opcode.to_name
@@ -1249,17 +1390,22 @@ module Awsm::AST
   # Pushes a constant i32 value onto the stack.
   #
   # ```
-  # i32_const = I32ConstInstruction.new(42)
+  # i32_const = Awsm::AST::I32ConstInstruction.new(42)
   # ```
   class I32ConstInstruction < Instruction
     # The constant value
     getter value : Int32
 
     # Creates an i32.const instruction.
+    #
+    # - *value* : 32-bit signed integer constant
     def initialize(@value)
       super(Opcode::I32Const)
     end
 
+    # Serializes this `i32.const` instruction to JSON.
+    #
+    # - *json* : The JSON builder to write to
     def to_json(json : JSON::Builder) : Nil
       json.object do
         json.field "opcode", @opcode.to_name
@@ -1271,15 +1417,24 @@ module Awsm::AST
   # 64-bit integer constant instruction.
   #
   # Pushes a constant i64 value onto the stack.
+  #
+  # ```
+  # i64_const = Awsm::AST::I64ConstInstruction.new(42_i64)
+  # ```
   class I64ConstInstruction < Instruction
     # The constant value
     getter value : Int64
 
     # Creates an i64.const instruction.
+    #
+    # - *value* : 64-bit signed integer constant
     def initialize(@value)
       super(Opcode::I64Const)
     end
 
+    # Serializes this `i64.const` instruction to JSON.
+    #
+    # - *json* : The JSON builder to write to
     def to_json(json : JSON::Builder) : Nil
       json.object do
         json.field "opcode", @opcode.to_name
@@ -1291,15 +1446,24 @@ module Awsm::AST
   # 32-bit floating point constant instruction.
   #
   # Pushes a constant f32 value onto the stack.
+  #
+  # ```
+  # f32_const = Awsm::AST::F32ConstInstruction.new(3.14_f32)
+  # ```
   class F32ConstInstruction < Instruction
     # The constant value
     getter value : Float32
 
     # Creates an f32.const instruction.
+    #
+    # - *value* : 32-bit IEEE 754 floating-point constant
     def initialize(@value)
       super(Opcode::F32Const)
     end
 
+    # Serializes this `f32.const` instruction to JSON.
+    #
+    # - *json* : The JSON builder to write to
     def to_json(json : JSON::Builder) : Nil
       json.object do
         json.field "opcode", @opcode.to_name
@@ -1311,15 +1475,24 @@ module Awsm::AST
   # 64-bit floating point constant instruction.
   #
   # Pushes a constant f64 value onto the stack.
+  #
+  # ```
+  # f64_const = Awsm::AST::F64ConstInstruction.new(3.1415926535)
+  # ```
   class F64ConstInstruction < Instruction
     # The constant value
     getter value : Float64
 
     # Creates an f64.const instruction.
+    #
+    # - *value* : 64-bit IEEE 754 floating-point constant
     def initialize(@value)
       super(Opcode::F64Const)
     end
 
+    # Serializes this `f64.const` instruction to JSON.
+    #
+    # - *json* : The JSON builder to write to
     def to_json(json : JSON::Builder) : Nil
       json.object do
         json.field "opcode", @opcode.to_name
@@ -1334,17 +1507,22 @@ module Awsm::AST
   #
   # ```
   # # null funcref
-  # ref_null = RefNullInstruction.new(Types::ValueType::FuncRef)
+  # ref_null = Awsm::AST::RefNullInstruction.new(Awsm::Types::ValueType::FuncRef)
   # ```
   class RefNullInstruction < Instruction
     # Reference type (FuncRef or ExternRef)
     getter ref_type : Types::ValueType
 
     # Creates a ref.null instruction.
+    #
+    # - *ref_type* : Reference value type for the null value
     def initialize(@ref_type)
       super(Opcode::RefNull)
     end
 
+    # Serializes this `ref.null` instruction to JSON.
+    #
+    # - *json* : The JSON builder to write to
     def to_json(json : JSON::Builder) : Nil
       json.object do
         json.field "opcode", @opcode.to_name
@@ -1359,17 +1537,22 @@ module Awsm::AST
   #
   # ```
   # # Reference to function at index 0
-  # ref_func = RefFuncInstruction.new(0)
+  # ref_func = Awsm::AST::RefFuncInstruction.new(0_u32)
   # ```
   class RefFuncInstruction < Instruction
     # Function index
     getter func_idx : UInt32
 
     # Creates a ref.func instruction.
+    #
+    # - *func_idx* : Index of the referenced function
     def initialize(@func_idx)
       super(Opcode::RefFunc)
     end
 
+    # Serializes this `ref.func` instruction to JSON.
+    #
+    # - *json* : The JSON builder to write to
     def to_json(json : JSON::Builder) : Nil
       json.object do
         json.field "opcode", @opcode.to_name
@@ -1382,16 +1565,25 @@ module Awsm::AST
   #
   # Base class for saturating truncation operations that don't have
   # additional operands beyond the FC opcode.
+  #
+  # ```
+  # trunc = Awsm::AST::FcInstruction.new(Awsm::AST::FcOpcode::I32TruncSatF32S)
+  # ```
   class FcInstruction < Instruction
     # The FC opcode
     getter fc_opcode : FcOpcode
 
     # Creates a generic FC instruction (for saturating truncations).
+    #
+    # - *fc_opcode* : The `0xFC`-prefixed opcode
     def initialize(@fc_opcode)
       # Use a placeholder base opcode - FC instructions don't have single-byte opcodes
       super(Opcode::Nop)
     end
 
+    # Serializes this FC instruction to JSON.
+    #
+    # - *json* : The JSON builder to write to
     def to_json(json : JSON::Builder) : Nil
       json.object do
         json.field "opcode", @fc_opcode.to_name
@@ -1406,7 +1598,7 @@ module Awsm::AST
   #
   # ```
   # # Copy from data segment 0 to memory 0
-  # memory_init = MemoryInitInstruction.new(data_idx: 0, mem_idx: 0)
+  # memory_init = Awsm::AST::MemoryInitInstruction.new(data_idx: 0_u32, mem_idx: 0_u32)
   # ```
   class MemoryInitInstruction < Instruction
     # Data segment index
@@ -1415,10 +1607,16 @@ module Awsm::AST
     getter mem_idx : UInt32
 
     # Creates a memory.init instruction.
+    #
+    # - *data_idx* : Index of the passive data segment
+    # - *mem_idx* : Target memory index (defaults to `0_u32`)
     def initialize(@data_idx, @mem_idx = 0_u32)
       super(Opcode::Nop)
     end
 
+    # Serializes this `memory.init` instruction to JSON.
+    #
+    # - *json* : The JSON builder to write to
     def to_json(json : JSON::Builder) : Nil
       json.object do
         json.field "opcode", "memory.init"
@@ -1431,15 +1629,24 @@ module Awsm::AST
   # Data segment drop instruction (data.drop).
   #
   # Prevents further use of a passive data segment, allowing its memory to be freed.
+  #
+  # ```
+  # drop = Awsm::AST::DataDropInstruction.new(data_idx: 0_u32)
+  # ```
   class DataDropInstruction < Instruction
     # Data segment index
     getter data_idx : UInt32
 
     # Creates a data.drop instruction.
+    #
+    # - *data_idx* : Index of the data segment to drop
     def initialize(@data_idx)
       super(Opcode::Nop)
     end
 
+    # Serializes this `data.drop` instruction to JSON.
+    #
+    # - *json* : The JSON builder to write to
     def to_json(json : JSON::Builder) : Nil
       json.object do
         json.field "opcode", "data.drop"
@@ -1452,6 +1659,10 @@ module Awsm::AST
   #
   # Copies data from one region of memory to another.
   # Part of the bulk memory operations proposal.
+  #
+  # ```
+  # copy = Awsm::AST::MemoryCopyInstruction.new(dest_mem: 0_u32, src_mem: 0_u32)
+  # ```
   class MemoryCopyInstruction < Instruction
     # Destination memory index
     getter dest_mem : UInt32
@@ -1459,10 +1670,16 @@ module Awsm::AST
     getter src_mem : UInt32
 
     # Creates a memory.copy instruction.
+    #
+    # - *dest_mem* : Destination memory index (defaults to `0_u32`)
+    # - *src_mem* : Source memory index (defaults to `0_u32`)
     def initialize(@dest_mem = 0_u32, @src_mem = 0_u32)
       super(Opcode::Nop)
     end
 
+    # Serializes this `memory.copy` instruction to JSON.
+    #
+    # - *json* : The JSON builder to write to
     def to_json(json : JSON::Builder) : Nil
       json.object do
         json.field "opcode", "memory.copy"
@@ -1476,15 +1693,24 @@ module Awsm::AST
   #
   # Fills a region of memory with a given byte value.
   # Part of the bulk memory operations proposal.
+  #
+  # ```
+  # fill = Awsm::AST::MemoryFillInstruction.new(mem_idx: 0_u32)
+  # ```
   class MemoryFillInstruction < Instruction
     # Memory index
     getter mem_idx : UInt32
 
     # Creates a memory.fill instruction.
+    #
+    # - *mem_idx* : Target memory index (defaults to `0_u32`)
     def initialize(@mem_idx = 0_u32)
       super(Opcode::Nop)
     end
 
+    # Serializes this `memory.fill` instruction to JSON.
+    #
+    # - *json* : The JSON builder to write to
     def to_json(json : JSON::Builder) : Nil
       json.object do
         json.field "opcode", "memory.fill"
@@ -1500,7 +1726,7 @@ module Awsm::AST
   #
   # ```
   # # Copy from element segment 0 to table 0
-  # table_init = TableInitInstruction.new(elem_idx: 0, table_idx: 0)
+  # table_init = Awsm::AST::TableInitInstruction.new(elem_idx: 0_u32, table_idx: 0_u32)
   # ```
   class TableInitInstruction < Instruction
     # Element segment index
@@ -1509,10 +1735,16 @@ module Awsm::AST
     getter table_idx : UInt32
 
     # Creates a table.init instruction.
+    #
+    # - *elem_idx* : Index of the passive element segment
+    # - *table_idx* : Target table index (defaults to `0_u32`)
     def initialize(@elem_idx, @table_idx = 0_u32)
       super(Opcode::Nop)
     end
 
+    # Serializes this `table.init` instruction to JSON.
+    #
+    # - *json* : The JSON builder to write to
     def to_json(json : JSON::Builder) : Nil
       json.object do
         json.field "opcode", "table.init"
@@ -1525,15 +1757,24 @@ module Awsm::AST
   # Element segment drop instruction (elem.drop).
   #
   # Prevents further use of a passive element segment.
+  #
+  # ```
+  # drop = Awsm::AST::ElemDropInstruction.new(elem_idx: 0_u32)
+  # ```
   class ElemDropInstruction < Instruction
     # Element segment index
     getter elem_idx : UInt32
 
     # Creates an elem.drop instruction.
+    #
+    # - *elem_idx* : Index of the element segment to drop
     def initialize(@elem_idx)
       super(Opcode::Nop)
     end
 
+    # Serializes this `elem.drop` instruction to JSON.
+    #
+    # - *json* : The JSON builder to write to
     def to_json(json : JSON::Builder) : Nil
       json.object do
         json.field "opcode", "elem.drop"
@@ -1546,6 +1787,10 @@ module Awsm::AST
   #
   # Copies elements from one table to another (or within the same table).
   # Part of the bulk memory operations proposal.
+  #
+  # ```
+  # copy = Awsm::AST::TableCopyInstruction.new(dest_table: 0_u32, src_table: 0_u32)
+  # ```
   class TableCopyInstruction < Instruction
     # Destination table index
     getter dest_table : UInt32
@@ -1553,10 +1798,16 @@ module Awsm::AST
     getter src_table : UInt32
 
     # Creates a table.copy instruction.
+    #
+    # - *dest_table* : Destination table index (defaults to `0_u32`)
+    # - *src_table* : Source table index (defaults to `0_u32`)
     def initialize(@dest_table = 0_u32, @src_table = 0_u32)
       super(Opcode::Nop)
     end
 
+    # Serializes this `table.copy` instruction to JSON.
+    #
+    # - *json* : The JSON builder to write to
     def to_json(json : JSON::Builder) : Nil
       json.object do
         json.field "opcode", "table.copy"
@@ -1569,15 +1820,24 @@ module Awsm::AST
   # Table grow instruction (table.grow).
   #
   # Grows a table by a specified number of elements.
+  #
+  # ```
+  # grow = Awsm::AST::TableGrowInstruction.new(table_idx: 0_u32)
+  # ```
   class TableGrowInstruction < Instruction
     # Table index
     getter table_idx : UInt32
 
     # Creates a table.grow instruction.
+    #
+    # - *table_idx* : Target table index (defaults to `0_u32`)
     def initialize(@table_idx = 0_u32)
       super(Opcode::Nop)
     end
 
+    # Serializes this `table.grow` instruction to JSON.
+    #
+    # - *json* : The JSON builder to write to
     def to_json(json : JSON::Builder) : Nil
       json.object do
         json.field "opcode", "table.grow"
@@ -1589,15 +1849,24 @@ module Awsm::AST
   # Table size instruction (table.size).
   #
   # Returns the current size of a table.
+  #
+  # ```
+  # size = Awsm::AST::TableSizeInstruction.new(table_idx: 0_u32)
+  # ```
   class TableSizeInstruction < Instruction
     # Table index
     getter table_idx : UInt32
 
     # Creates a table.size instruction.
+    #
+    # - *table_idx* : Target table index (defaults to `0_u32`)
     def initialize(@table_idx = 0_u32)
       super(Opcode::Nop)
     end
 
+    # Serializes this `table.size` instruction to JSON.
+    #
+    # - *json* : The JSON builder to write to
     def to_json(json : JSON::Builder) : Nil
       json.object do
         json.field "opcode", "table.size"
@@ -1609,15 +1878,24 @@ module Awsm::AST
   # Table fill instruction (table.fill).
   #
   # Fills a region of a table with a given value.
+  #
+  # ```
+  # fill = Awsm::AST::TableFillInstruction.new(table_idx: 0_u32)
+  # ```
   class TableFillInstruction < Instruction
     # Table index
     getter table_idx : UInt32
 
     # Creates a table.fill instruction.
+    #
+    # - *table_idx* : Target table index (defaults to `0_u32`)
     def initialize(@table_idx = 0_u32)
       super(Opcode::Nop)
     end
 
+    # Serializes this `table.fill` instruction to JSON.
+    #
+    # - *json* : The JSON builder to write to
     def to_json(json : JSON::Builder) : Nil
       json.object do
         json.field "opcode", "table.fill"

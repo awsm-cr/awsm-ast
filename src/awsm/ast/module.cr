@@ -10,6 +10,11 @@ require "./instruction"
 #
 # The primary entry point is the `Module` class, which contains all module
 # components organized by section type.
+#
+# ```
+# mod = Awsm::AST::Module.new("example.wasm")
+# mod.exports << Awsm::AST::Export.new("main", Awsm::Types::ExternalKind::Function, 0_u32)
+# ```
 module Awsm::AST
   # WebAssembly import declaration.
   #
@@ -19,11 +24,11 @@ module Awsm::AST
   #
   # ```
   # # Import a function
-  # import = Import.new(
+  # import = Awsm::AST::Import.new(
   #   "env",
   #   "log",
-  #   Import::ImportKind::Function,
-  #   Import::FunctionImport.new(type_idx: 0)
+  #   Awsm::AST::Import::ImportKind::Function,
+  #   Awsm::AST::Import::FunctionImport.new(type_idx: 0_u32)
   # )
   # ```
   struct Import
@@ -46,6 +51,11 @@ module Awsm::AST
     end
 
     # Kind of imported item.
+    #
+    # ```
+    # kind = Awsm::AST::Import::ImportKind::Function
+    # kind.function? # => true
+    # ```
     enum ImportKind
       Function
       Table
@@ -60,11 +70,18 @@ module Awsm::AST
     # Function import descriptor.
     #
     # References a function signature by its type index.
+    #
+    # ```
+    # desc = Awsm::AST::Import::FunctionImport.new(type_idx: 0_u32)
+    # desc.type_idx # => 0_u32
+    # ```
     struct FunctionImport
       # Index into the module's type section specifying the function signature
       getter type_idx : UInt32
 
       # Creates a function import descriptor.
+      #
+      # - *type_idx* : Index into the module's type section specifying the function signature
       def initialize(@type_idx)
       end
     end
@@ -72,11 +89,21 @@ module Awsm::AST
     # Table import descriptor.
     #
     # Specifies the type and size limits of the imported table.
+    #
+    # ```
+    # table_type = Awsm::Types::TableType.new(
+    #   Awsm::Types::ValueType::FuncRef,
+    #   Awsm::Types::Limits.new(1_u64, 10_u64)
+    # )
+    # desc = Awsm::AST::Import::TableImport.new(table_type)
+    # ```
     struct TableImport
       # Type and limits of the imported table
       getter table_type : Types::TableType
 
       # Creates a table import descriptor.
+      #
+      # - *table_type* : Type and limits of the imported table
       def initialize(@table_type)
       end
     end
@@ -84,11 +111,18 @@ module Awsm::AST
     # Memory import descriptor.
     #
     # Specifies the size limits of the imported linear memory.
+    #
+    # ```
+    # mem_type = Awsm::Types::MemType.new(Awsm::Types::Limits.new(1_u64, 16_u64))
+    # desc = Awsm::AST::Import::MemoryImport.new(mem_type)
+    # ```
     struct MemoryImport
       # Type and limits of the imported memory
       getter mem_type : Types::MemType
 
       # Creates a memory import descriptor.
+      #
+      # - *mem_type* : Type and limits of the imported linear memory
       def initialize(@mem_type)
       end
     end
@@ -96,19 +130,37 @@ module Awsm::AST
     # Global import descriptor.
     #
     # Specifies the value type and mutability of the imported global.
+    #
+    # ```
+    # global_type = Awsm::Types::GlobalType.new(Awsm::Types::ValueType::I32, mutable: false)
+    # desc = Awsm::AST::Import::GlobalImport.new(global_type)
+    # ```
     struct GlobalImport
       # Type and mutability of the imported global
       getter global_type : Types::GlobalType
 
       # Creates a global import descriptor.
+      #
+      # - *global_type* : Value type and mutability of the imported global
       def initialize(@global_type)
       end
     end
 
     # Exception tag import descriptor (Wasm 3.0).
+    #
+    # Specifies the tag type for an imported exception tag.
+    #
+    # ```
+    # tag_type = Awsm::Types::TagType.new(0_u8, 0_u32)
+    # desc = Awsm::AST::Import::TagImport.new(tag_type)
+    # ```
     struct TagImport
+      # Type descriptor of the imported exception tag
       getter tag_type : Types::TagType
 
+      # Creates an exception tag import descriptor.
+      #
+      # - *tag_type* : Tag type specifying the exception signature
       def initialize(@tag_type)
       end
     end
@@ -122,10 +174,10 @@ module Awsm::AST
   #
   # ```
   # # Export a function at index 0 with name "add"
-  # export = Export.new("add", Types::ExternalKind::Function, 0)
+  # export = Awsm::AST::Export.new("add", Awsm::Types::ExternalKind::Function, 0_u32)
   #
   # # Export memory at index 0 with name "memory"
-  # export = Export.new("memory", Types::ExternalKind::Memory, 0)
+  # export = Awsm::AST::Export.new("memory", Awsm::Types::ExternalKind::Memory, 0_u32)
   # ```
   struct Export
     # Name of the export (must be unique within the module)
@@ -152,10 +204,10 @@ module Awsm::AST
   #
   # ```
   # # Simple function with no locals
-  # func = Function.new(
-  #   type_idx: 0,
-  #   locals: [] of Types::ValueType,
-  #   body: [I32ConstInstruction.new(42)]
+  # func = Awsm::AST::Function.new(
+  #   type_idx: 0_u32,
+  #   locals: [] of Awsm::Types::ValueType,
+  #   body: [Awsm::AST::I32ConstInstruction.new(42)] of Awsm::AST::Instruction
   # )
   # ```
   struct Function
@@ -174,6 +226,11 @@ module Awsm::AST
     def initialize(@type_idx, @locals, @body)
     end
 
+    # Serializes a summary of this function definition to JSON.
+    #
+    # Writes `type_idx`, `locals`, and `body_size` fields to *json*.
+    #
+    # - *json* : The JSON builder to write to
     def to_json(json : JSON::Builder) : Nil
       json.object do
         json.field "type_idx", @type_idx
@@ -195,9 +252,9 @@ module Awsm::AST
   #
   # ```
   # # Immutable i32 global initialized to 42
-  # global = Global.new(
-  #   Types::GlobalType.new(Types::ValueType::I32, mutable: false),
-  #   [I32ConstInstruction.new(42)]
+  # global = Awsm::AST::Global.new(
+  #   Awsm::Types::GlobalType.new(Awsm::Types::ValueType::I32, mutable: false),
+  #   [Awsm::AST::I32ConstInstruction.new(42)] of Awsm::AST::Instruction
   # )
   # ```
   struct Global
@@ -223,18 +280,23 @@ module Awsm::AST
   #
   # ```
   # # Active element: initialize table 0 at offset 0
-  # elem = Element.active(
-  #   table_idx: 0,
-  #   offset: [I32ConstInstruction.new(0)],
-  #   elem_type: Types::ValueType::FuncRef,
+  # elem = Awsm::AST::Element.active(
+  #   table_idx: 0_u32,
+  #   offset: [Awsm::AST::I32ConstInstruction.new(0)] of Awsm::AST::Instruction,
+  #   elem_type: Awsm::Types::ValueType::FuncRef,
   #   init: [
-  #     [RefFuncInstruction.new(0)],
-  #     [RefFuncInstruction.new(1)],
+  #     [Awsm::AST::RefFuncInstruction.new(0_u32)] of Awsm::AST::Instruction,
+  #     [Awsm::AST::RefFuncInstruction.new(1_u32)] of Awsm::AST::Instruction,
   #   ]
   # )
   # ```
   struct Element
     # Element segment mode.
+    #
+    # ```
+    # mode = Awsm::AST::Element::Mode::Active
+    # mode.active? # => true
+    # ```
     enum Mode
       # Automatically initialize table at instantiation
       Active
@@ -256,17 +318,33 @@ module Awsm::AST
     getter init : Array(Expression)
 
     # Creates a new element segment.
+    #
+    # - *mode* : Whether the segment is active, passive, or declarative
+    # - *table_idx* : Target table index (present for active segments, `nil` otherwise)
+    # - *offset* : Constant offset expression (present for active segments, `nil` otherwise)
+    # - *elem_type* : Value type of elements in this segment
+    # - *init* : Initializer expressions for each element
     def initialize(@mode, @table_idx, @offset, @elem_type, @init)
     end
 
     # Creates an active element segment.
     #
     # Active segments are automatically copied to the table at instantiation.
+    # Returns a new `Element` configured in `Mode::Active`.
     #
     # - *table_idx* : Index of the target table
     # - *offset* : Constant expression for the offset in the table
     # - *elem_type* : Type of elements
     # - *init* : Initializer expressions for each element
+    #
+    # ```
+    # elem = Awsm::AST::Element.active(
+    #   0_u32,
+    #   [Awsm::AST::I32ConstInstruction.new(0)] of Awsm::AST::Instruction,
+    #   Awsm::Types::ValueType::FuncRef,
+    #   [[Awsm::AST::RefFuncInstruction.new(0_u32)] of Awsm::AST::Instruction]
+    # )
+    # ```
     def self.active(table_idx : UInt32, offset : Expression, elem_type : Types::ValueType, init : Array(Expression))
       new(Mode::Active, table_idx, offset, elem_type, init)
     end
@@ -274,6 +352,7 @@ module Awsm::AST
     # Creates a passive element segment.
     #
     # Passive segments must be explicitly copied using the `table.init` instruction.
+    # Returns a new `Element` configured in `Mode::Passive`.
     #
     # - *elem_type* : Type of elements
     # - *init* : Initializer expressions for each element
@@ -284,6 +363,7 @@ module Awsm::AST
     # Creates a declarative element segment.
     #
     # Declarative segments are used for validation only and are not instantiated.
+    # Returns a new `Element` configured in `Mode::Declarative`.
     #
     # - *elem_type* : Type of elements
     # - *init* : Initializer expressions for each element
@@ -300,14 +380,19 @@ module Awsm::AST
   #
   # ```
   # # Active data: initialize memory 0 at offset 0x100
-  # data = Data.active(
-  #   mem_idx: 0,
-  #   offset: [I32ConstInstruction.new(0x100)],
+  # data = Awsm::AST::Data.active(
+  #   mem_idx: 0_u32,
+  #   offset: [Awsm::AST::I32ConstInstruction.new(0x100)] of Awsm::AST::Instruction,
   #   init: "Hello, WebAssembly!".to_slice
   # )
   # ```
   struct Data
     # Data segment mode.
+    #
+    # ```
+    # mode = Awsm::AST::Data::Mode::Passive
+    # mode.passive? # => true
+    # ```
     enum Mode
       # Automatically initialize memory at instantiation
       Active
@@ -325,16 +410,30 @@ module Awsm::AST
     getter init : Bytes
 
     # Creates a new data segment.
+    #
+    # - *mode* : Whether the segment is active or passive
+    # - *mem_idx* : Target memory index (present for active segments, `nil` otherwise)
+    # - *offset* : Constant offset expression (present for active segments, `nil` otherwise)
+    # - *init* : Raw bytes to initialize
     def initialize(@mode, @mem_idx, @offset, @init)
     end
 
     # Creates an active data segment.
     #
     # Active segments are automatically copied to memory at instantiation.
+    # Returns a new `Data` configured in `Mode::Active`.
     #
     # - *mem_idx* : Index of the target memory
     # - *offset* : Constant expression for the offset in memory
     # - *init* : Raw bytes to copy
+    #
+    # ```
+    # seg = Awsm::AST::Data.active(
+    #   0_u32,
+    #   [Awsm::AST::I32ConstInstruction.new(0)] of Awsm::AST::Instruction,
+    #   "hello".to_slice
+    # )
+    # ```
     def self.active(mem_idx : UInt32, offset : Expression, init : Bytes)
       new(Mode::Active, mem_idx, offset, init)
     end
@@ -342,6 +441,7 @@ module Awsm::AST
     # Creates a passive data segment.
     #
     # Passive segments must be explicitly copied using the `memory.init` instruction.
+    # Returns a new `Data` configured in `Mode::Passive`.
     #
     # - *init* : Raw bytes available for copying
     def self.passive(init : Bytes)
@@ -357,7 +457,7 @@ module Awsm::AST
   #
   # ```
   # # Custom section with name table (for debugging)
-  # custom = CustomSection.new("name", data_bytes)
+  # custom = Awsm::AST::CustomSection.new("name", Bytes[1, 2, 3])
   # ```
   struct CustomSection
     # Name identifying the custom section
@@ -384,21 +484,24 @@ module Awsm::AST
   # in the index space, followed by locally defined items.
   #
   # ```
-  # module_ast = Module.new
+  # module_ast = Awsm::AST::Module.new
   #
   # # Add type signature
-  # module_ast.types << Types::FuncType.new([], [Types::ValueType::I32])
+  # module_ast.types << Awsm::Types::FuncType.new(
+  #   [] of Awsm::Types::ValueType,
+  #   [Awsm::Types::ValueType::I32]
+  # )
   #
   # # Add function
   # module_ast.function_types << 0_u32
-  # module_ast.functions << Function.new(
-  #   type_idx: 0,
-  #   locals: [] of Types::ValueType,
-  #   body: [I32ConstInstruction.new(42)]
+  # module_ast.functions << Awsm::AST::Function.new(
+  #   type_idx: 0_u32,
+  #   locals: [] of Awsm::Types::ValueType,
+  #   body: [Awsm::AST::I32ConstInstruction.new(42)] of Awsm::AST::Instruction
   # )
   #
   # # Export the function
-  # module_ast.exports << Export.new("answer", Types::ExternalKind::Function, 0)
+  # module_ast.exports << Awsm::AST::Export.new("answer", Awsm::Types::ExternalKind::Function, 0_u32)
   # ```
   class Module
     # Source filename for this module (optional, for logging/debugging)
@@ -447,6 +550,8 @@ module Awsm::AST
     getter data : Array(Data)
 
     # Creates a new empty module.
+    #
+    # - *filename* : Optional source filename associated with this module
     def initialize(@filename : String? = nil)
       @custom_sections = [] of CustomSection
       @types = [] of Types::FuncType
@@ -464,40 +569,45 @@ module Awsm::AST
       @data = [] of Data
     end
 
+    # Serializes a summary of this module to JSON.
+    #
+    # Writes the module's `filename` field to *json*.
+    #
+    # - *json* : The JSON builder to write to
     def to_json(json : JSON::Builder) : Nil
       json.object do
         json.field "filename", @filename
       end
     end
 
-    # Returns the total number of functions (imported + locally defined).
+    # Returns the total number of functions (imported + locally defined) as a `UInt32`.
     #
     # Function indices start with imports followed by locally defined functions.
     def function_count : UInt32
       import_func_count + @functions.size.to_u32
     end
 
-    # Returns the number of imported functions.
+    # Returns the number of imported functions as a `UInt32`.
     def import_func_count : UInt32
       @imports.count { |i| i.kind.function? }.to_u32
     end
 
-    # Returns the number of imported tables.
+    # Returns the number of imported tables as a `UInt32`.
     def import_table_count : UInt32
       @imports.count { |i| i.kind.table? }.to_u32
     end
 
-    # Returns the number of imported memories.
+    # Returns the number of imported memories as a `UInt32`.
     def import_memory_count : UInt32
       @imports.count { |i| i.kind.memory? }.to_u32
     end
 
-    # Returns the number of imported globals.
+    # Returns the number of imported globals as a `UInt32`.
     def import_global_count : UInt32
       @imports.count { |i| i.kind.global? }.to_u32
     end
 
-    # Returns the number of imported tags.
+    # Returns the number of imported tags as a `UInt32`.
     def import_tag_count : UInt32
       @imports.count { |i| i.kind.tag? }.to_u32
     end
@@ -508,7 +618,13 @@ module Awsm::AST
     # - No duplicate export names
     # - Function section and code section have matching sizes
     #
-    # Raises validation errors if any constraint is violated.
+    # Raises `Error::DuplicateExport` or `Error::ValidationError` if any
+    # constraint is violated. Returns `nil` on success.
+    #
+    # ```
+    # mod = Awsm::AST::Module.new
+    # mod.validate_structure
+    # ```
     def validate_structure : Nil
       # Note: Multi-memory and multiple tables are allowed in WebAssembly 2.0/3.0.
 
