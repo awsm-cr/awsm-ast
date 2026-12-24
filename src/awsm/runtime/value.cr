@@ -442,3 +442,6 @@ module Awsm::Runtime
     end
   end
 end
+
+# The runtime value type, `Awsm::Runtime::Value`.
+alias Awsm::Value = Awsm::Runtime::Value
