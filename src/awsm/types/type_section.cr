@@ -45,6 +45,14 @@ module Awsm::Types
       self
     end
 
+    # Removes every definition.
+    def clear : self
+      @types.clear
+      @groups.clear
+      @plain_functions.clear
+      self
+    end
+
     # The index range of every recursion group, in order.
     def groups : Array(Range(Int32, Int32))
       @groups.dup

@@ -17,6 +17,17 @@ describe Awsm::Types::TypeSection do
     types.intern(T::FuncType.new([] of T::ValueType, [] of T::ValueType)).should eq(3)
   end
 
+  it "forgets everything when cleared" do
+    signature = T::FuncType.new([T::ValueType::I32], [] of T::ValueType)
+    types = T::TypeSection.new
+    types << T::StructType.new
+    types << signature
+    types.clear.size.should eq(0)
+    types.groups.should be_empty
+    types.index_of(signature).should be_nil
+    types.intern(signature).should eq(0)
+  end
+
   it "raises typed errors for wrong lookups" do
     types = T::TypeSection.new
     types << T::StructType.new([T::FieldType.new(T::PackedType::I8)])
