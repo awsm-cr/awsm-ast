@@ -1,5 +1,8 @@
 # awsm-ast
 
+> [!WARNING]
+> **Experimental.** It does **not** yet pass the full WebAssembly 3.0 testsuite. Progress is tracked by the [conformance suite](https://github.com/awsm-cr/awsm/tree/main/conformance).
+
 [![CI](https://github.com/awsm-cr/awsm-ast/actions/workflows/ci.yml/badge.svg)](https://github.com/awsm-cr/awsm-ast/actions/workflows/ci.yml)
 
 Zero-dependency foundation shard for the [`awsm-cr`](https://github.com/awsm-cr) WebAssembly ecosystem. `awsm-ast` defines the shared core WebAssembly 3.0 type system, Abstract Syntax Tree (AST), runtime value representations (`Value`, `V128`), error hierarchy, and LEB128 integer encoding/decoding primitives used by every parser, validator, compiler, and runtime shard.
