@@ -24,7 +24,7 @@ Use `awsm-ast` directly when building WebAssembly tooling in Crystal — such as
   - Wasm 3.0 proposals: Tail Calls (`return_call`, `return_call_indirect`, `return_call_ref`), Exception Handling (`tag`, `throw`, `throw_ref`, `try_table`), Typed Function References (`call_ref`), Multi-Memory, Memory64, and WasmGC (`0xFB` struct/array/i31/cast instructions)
   - Full `AST::Module` model (types, imports, functions, tables, memories, globals, tags, exports, start, elements, data, custom sections) with JSON serialization
 - **Unboxed Runtime Value & SIMD Primitives**:
-  - `Awsm::Runtime::Value` (tagged value struct for scalars, `v128`, references, GC structs/arrays/i31)
+  - `Awsm::Value` (a number, vector or reference)
   - `Awsm::Runtime::V128` (128-bit vector value with lane accessors for `i8x16`, `i16x8`, `i32x4`, `i64x2`, `f32x4`, `f64x2`)
 - **Typed Error Hierarchy (`Awsm::Error`)**:
   - `InvalidMagic`, `InvalidVersion`, `UnknownSection`, `UnexpectedEnd`, `ParseError`, `ValidationError`, `Unreachable`, `DivisionByZero`, `IntegerOverflow`, `MemoryAccessOutOfBounds`, `CallStackLimitExceeded`, `TypeMismatch`, and more
@@ -78,7 +78,7 @@ mod.exports << Awsm::AST::Export.new("add", Awsm::Types::ExternalKind::Function,
 ```crystal
 require "awsm-ast"
 
-v = Awsm::Runtime::Value.i32(42)
+v = Awsm::Value.i32(42)
 puts v.as_i32 # => 42
 
 vec = Awsm::Runtime::V128.zero.with_u32(1, 7_u32)
