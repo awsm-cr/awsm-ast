@@ -6,29 +6,29 @@ describe Awsm::LEB128 do
       io = IO::Memory.new
       Awsm::LEB128.write_unsigned(io, 0_u64)
       io.rewind
-      Awsm::LEB128.read_unsigned(io).should eq(0_u64)
+      Awsm::LEB128.read_u64(io).should eq(0_u64)
 
       io = IO::Memory.new
       Awsm::LEB128.write_unsigned(io, 127_u64)
       io.rewind
-      Awsm::LEB128.read_unsigned(io).should eq(127_u64)
+      Awsm::LEB128.read_u64(io).should eq(127_u64)
     end
 
     it "encodes and decodes large unsigned values" do
       io = IO::Memory.new
       Awsm::LEB128.write_unsigned(io, 128_u64)
       io.rewind
-      Awsm::LEB128.read_unsigned(io).should eq(128_u64)
+      Awsm::LEB128.read_u64(io).should eq(128_u64)
 
       io = IO::Memory.new
       Awsm::LEB128.write_unsigned(io, 16384_u64)
       io.rewind
-      Awsm::LEB128.read_unsigned(io).should eq(16384_u64)
+      Awsm::LEB128.read_u64(io).should eq(16384_u64)
 
       io = IO::Memory.new
       Awsm::LEB128.write_unsigned(io, UInt64::MAX)
       io.rewind
-      Awsm::LEB128.read_unsigned(io).should eq(UInt64::MAX)
+      Awsm::LEB128.read_u64(io).should eq(UInt64::MAX)
     end
   end
 
@@ -37,46 +37,46 @@ describe Awsm::LEB128 do
       io = IO::Memory.new
       Awsm::LEB128.write_signed(io, 0_i64)
       io.rewind
-      Awsm::LEB128.read_signed(io).should eq(0_i64)
+      Awsm::LEB128.read_i64(io).should eq(0_i64)
 
       io = IO::Memory.new
       Awsm::LEB128.write_signed(io, 63_i64)
       io.rewind
-      Awsm::LEB128.read_signed(io).should eq(63_i64)
+      Awsm::LEB128.read_i64(io).should eq(63_i64)
 
       io = IO::Memory.new
       Awsm::LEB128.write_signed(io, 127_i64)
       io.rewind
-      Awsm::LEB128.read_signed(io).should eq(127_i64)
+      Awsm::LEB128.read_i64(io).should eq(127_i64)
     end
 
     it "encodes and decodes negative signed values" do
       io = IO::Memory.new
       Awsm::LEB128.write_signed(io, -1_i64)
       io.rewind
-      Awsm::LEB128.read_signed(io).should eq(-1_i64)
+      Awsm::LEB128.read_i64(io).should eq(-1_i64)
 
       io = IO::Memory.new
       Awsm::LEB128.write_signed(io, -128_i64)
       io.rewind
-      Awsm::LEB128.read_signed(io).should eq(-128_i64)
+      Awsm::LEB128.read_i64(io).should eq(-128_i64)
 
       io = IO::Memory.new
       Awsm::LEB128.write_signed(io, -256_i64)
       io.rewind
-      Awsm::LEB128.read_signed(io).should eq(-256_i64)
+      Awsm::LEB128.read_i64(io).should eq(-256_i64)
     end
 
     it "encodes and decodes large signed values" do
       io = IO::Memory.new
       Awsm::LEB128.write_signed(io, Int64::MAX)
       io.rewind
-      Awsm::LEB128.read_signed(io).should eq(Int64::MAX)
+      Awsm::LEB128.read_i64(io).should eq(Int64::MAX)
 
       io = IO::Memory.new
       Awsm::LEB128.write_signed(io, Int64::MIN)
       io.rewind
-      Awsm::LEB128.read_signed(io).should eq(Int64::MIN)
+      Awsm::LEB128.read_i64(io).should eq(Int64::MIN)
     end
   end
 
@@ -132,13 +132,51 @@ describe Awsm::LEB128 do
     it "decodes unsigned 624485 correctly" do
       # 624485 in LEB128 unsigned is: 0xE5 0x8E 0x26
       io = IO::Memory.new(Bytes[0xE5, 0x8E, 0x26])
-      Awsm::LEB128.read_unsigned(io).should eq(624485_u64)
+      Awsm::LEB128.read_u64(io).should eq(624485_u64)
     end
 
     it "decodes signed -624485 correctly" do
       # -624485 in LEB128 signed is: 0x9B 0xF1 0x59
       io = IO::Memory.new(Bytes[0x9B, 0xF1, 0x59])
-      Awsm::LEB128.read_signed(io).should eq(-624485_i64)
+      Awsm::LEB128.read_i64(io).should eq(-624485_i64)
+    end
+  end
+
+  describe "malformed input" do
+    it "rejects encodings that do not fit the width" do
+      {Bytes[0x80, 0x80, 0x80, 0x80, 0x10], Bytes[0x80, 0x80, 0x80, 0x80, 0x80, 0x00]}.each do |bytes|
+        expect_raises(Awsm::Error::ParseError) { Awsm::LEB128.read_u32(IO::Memory.new(bytes)) }
+      end
+      {Bytes[0x80, 0x80, 0x80, 0x80, 0x70], Bytes[0xFF, 0xFF, 0xFF, 0xFF, 0x0F],
+       Bytes[0xFF, 0xFF, 0xFF, 0xFF, 0x4F], Bytes[0x80, 0x80, 0x80, 0x80, 0x80, 0x00]}.each do |bytes|
+        expect_raises(Awsm::Error::ParseError) { Awsm::LEB128.read_i32(IO::Memory.new(bytes)) }
+      end
+      expect_raises(Awsm::Error::ParseError) do
+        Awsm::LEB128.read_u64(IO::Memory.new(Bytes[0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x02]))
+      end
+      expect_raises(Awsm::Error::ParseError) do
+        Awsm::LEB128.read_i64(IO::Memory.new(Bytes[0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x7E]))
+      end
+    end
+
+    it "accepts padded encodings within the width" do
+      Awsm::LEB128.read_u32(IO::Memory.new(Bytes[0x80, 0x80, 0x80, 0x80, 0x00])).should eq(0)
+      Awsm::LEB128.read_i32(IO::Memory.new(Bytes[0xFF, 0xFF, 0xFF, 0xFF, 0x7F])).should eq(-1)
+    end
+
+    it "raises on a truncated stream" do
+      expect_raises(Awsm::Error::UnexpectedEnd) { Awsm::LEB128.read_u32(IO::Memory.new(Bytes[0x80])) }
+    end
+
+    it "round-trips the 64-bit extremes" do
+      {Int64::MIN, Int64::MAX, -64_i64, 64_i64}.each do |value|
+        io = IO::Memory.new
+        Awsm::LEB128.write_i64(io, value)
+        Awsm::LEB128.read_i64(io.rewind).should eq(value)
+      end
+      io = IO::Memory.new
+      Awsm::LEB128.write_u64(io, UInt64::MAX)
+      Awsm::LEB128.read_u64(io.rewind).should eq(UInt64::MAX)
     end
   end
 end

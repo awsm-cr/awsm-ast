@@ -1,647 +1,288 @@
-require "json"
-require "./instruction"
-
-# WebAssembly Abstract Syntax Tree (AST) definitions.
-#
-# This module contains the data structures that represent a parsed WebAssembly
-# module and its components. The AST is an in-memory representation of a module's
-# structure, including imports, exports, functions, tables, memories, globals,
-# and data/element segments.
-#
-# The primary entry point is the `Module` class, which contains all module
-# components organized by section type.
-#
-# ```
-# mod = Awsm::AST::Module.new("example.wasm")
-# mod.exports << Awsm::AST::Export.new("main", Awsm::Types::ExternalKind::Function, 0_u32)
-# ```
 module Awsm::AST
-  # WebAssembly import declaration.
-  #
-  # Imports allow a module to reference external definitions provided by the
-  # embedder or other modules. Each import has a two-level namespace (module
-  # name and item name) and describes what kind of item is being imported.
-  #
-  # ```
-  # # Import a function
-  # import = Awsm::AST::Import.new(
-  #   "env",
-  #   "log",
-  #   Awsm::AST::Import::ImportKind::Function,
-  #   Awsm::AST::Import::FunctionImport.new(type_idx: 0_u32)
-  # )
-  # ```
+  # An import: where it comes from and the type it must have.
   struct Import
-    # Module name in the two-level import namespace (e.g., "env", "wasi_snapshot_preview1")
-    getter module_name : String
-    # Name of the imported item within the module (e.g., "memory", "fd_write")
-    getter name : String
-    # Kind of import (function, table, memory, or global)
-    getter kind : ImportKind
-    # Type descriptor for the imported item
-    getter descriptor : Descriptor
+    # An imported function, given by its type section index.
+    record FunctionImport, type_idx : UInt32
+    # An imported table.
+    record TableImport, table_type : Types::TableType
+    # An imported memory.
+    record MemoryImport, mem_type : Types::MemType
+    # An imported global.
+    record GlobalImport, global_type : Types::GlobalType
+    # An imported exception tag.
+    record TagImport, tag_type : Types::TagType
 
-    # Creates a new import declaration.
-    #
-    # - *module_name* : The module providing the import
-    # - *name* : The name of the imported item
-    # - *kind* : The kind of import
-    # - *descriptor* : Type information for the import
-    def initialize(@module_name, @name, @kind, @descriptor)
-    end
-
-    # Kind of imported item.
-    #
-    # ```
-    # kind = Awsm::AST::Import::ImportKind::Function
-    # kind.function? # => true
-    # ```
-    enum ImportKind
-      Function
-      Table
-      Memory
-      Global
-      Tag
-    end
-
-    # Type descriptor for an import (union of specific import types).
+    # What is imported.
     alias Descriptor = FunctionImport | TableImport | MemoryImport | GlobalImport | TagImport
 
-    # Function import descriptor.
-    #
-    # References a function signature by its type index.
-    #
-    # ```
-    # desc = Awsm::AST::Import::FunctionImport.new(type_idx: 0_u32)
-    # desc.type_idx # => 0_u32
-    # ```
-    struct FunctionImport
-      # Index into the module's type section specifying the function signature
-      getter type_idx : UInt32
+    # Name of the module to import from.
+    getter module_name : String
+    # Name of the export within that module.
+    getter name : String
+    # Kind and required type of the imported entity.
+    getter descriptor : Descriptor
 
-      # Creates a function import descriptor.
-      #
-      # - *type_idx* : Index into the module's type section specifying the function signature
-      def initialize(@type_idx)
-      end
+    # Creates an import.
+    def initialize(@module_name : String, @name : String, @descriptor : Descriptor)
     end
 
-    # Table import descriptor.
-    #
-    # Specifies the type and size limits of the imported table.
-    #
-    # ```
-    # table_type = Awsm::Types::TableType.new(
-    #   Awsm::Types::ValueType::FuncRef,
-    #   Awsm::Types::Limits.new(1_u64, 10_u64)
-    # )
-    # desc = Awsm::AST::Import::TableImport.new(table_type)
-    # ```
-    struct TableImport
-      # Type and limits of the imported table
-      getter table_type : Types::TableType
-
-      # Creates a table import descriptor.
-      #
-      # - *table_type* : Type and limits of the imported table
-      def initialize(@table_type)
-      end
-    end
-
-    # Memory import descriptor.
-    #
-    # Specifies the size limits of the imported linear memory.
-    #
-    # ```
-    # mem_type = Awsm::Types::MemType.new(Awsm::Types::Limits.new(1_u64, 16_u64))
-    # desc = Awsm::AST::Import::MemoryImport.new(mem_type)
-    # ```
-    struct MemoryImport
-      # Type and limits of the imported memory
-      getter mem_type : Types::MemType
-
-      # Creates a memory import descriptor.
-      #
-      # - *mem_type* : Type and limits of the imported linear memory
-      def initialize(@mem_type)
-      end
-    end
-
-    # Global import descriptor.
-    #
-    # Specifies the value type and mutability of the imported global.
-    #
-    # ```
-    # global_type = Awsm::Types::GlobalType.new(Awsm::Types::ValueType::I32, mutable: false)
-    # desc = Awsm::AST::Import::GlobalImport.new(global_type)
-    # ```
-    struct GlobalImport
-      # Type and mutability of the imported global
-      getter global_type : Types::GlobalType
-
-      # Creates a global import descriptor.
-      #
-      # - *global_type* : Value type and mutability of the imported global
-      def initialize(@global_type)
-      end
-    end
-
-    # Exception tag import descriptor (Wasm 3.0).
-    #
-    # Specifies the tag type for an imported exception tag.
-    #
-    # ```
-    # tag_type = Awsm::Types::TagType.new(0_u8, 0_u32)
-    # desc = Awsm::AST::Import::TagImport.new(tag_type)
-    # ```
-    struct TagImport
-      # Type descriptor of the imported exception tag
-      getter tag_type : Types::TagType
-
-      # Creates an exception tag import descriptor.
-      #
-      # - *tag_type* : Tag type specifying the exception signature
-      def initialize(@tag_type)
+    # The kind of entity imported.
+    def kind : Types::ExternalKind
+      case @descriptor
+      in FunctionImport then Types::ExternalKind::Function
+      in TableImport    then Types::ExternalKind::Table
+      in MemoryImport   then Types::ExternalKind::Memory
+      in GlobalImport   then Types::ExternalKind::Global
+      in TagImport      then Types::ExternalKind::Tag
       end
     end
   end
 
-  # WebAssembly export declaration.
-  #
-  # Exports make internal module definitions accessible to the embedder or
-  # other modules. Each export has a name and references an internal definition
-  # by index.
-  #
-  # ```
-  # # Export a function at index 0 with name "add"
-  # export = Awsm::AST::Export.new("add", Awsm::Types::ExternalKind::Function, 0_u32)
-  #
-  # # Export memory at index 0 with name "memory"
-  # export = Awsm::AST::Export.new("memory", Awsm::Types::ExternalKind::Memory, 0_u32)
-  # ```
+  # An export.
   struct Export
-    # Name of the export (must be unique within the module)
+    # Name the entity is exported under.
     getter name : String
-    # Kind of exported item (function, table, memory, or global)
+    # Kind of entity.
     getter kind : Types::ExternalKind
-    # Index of the exported item within its index space
+    # Index of the entity, imports included.
     getter index : UInt32
 
-    # Creates a new export declaration.
-    #
-    # - *name* : The export name
-    # - *kind* : The kind of exported item
-    # - *index* : The index of the item in its respective index space
-    def initialize(@name, @kind, @index)
+    # Creates an export.
+    def initialize(@name : String, @kind : Types::ExternalKind, @index : UInt32)
     end
   end
 
-  # WebAssembly function definition.
-  #
-  # Represents a function defined within the module (not imported). The function
-  # consists of a type signature reference, local variable declarations, and
-  # the function body as an expression.
-  #
-  # ```
-  # # Simple function with no locals
-  # func = Awsm::AST::Function.new(
-  #   type_idx: 0_u32,
-  #   locals: [] of Awsm::Types::ValueType,
-  #   body: [Awsm::AST::I32ConstInstruction.new(42)] of Awsm::AST::Instruction
-  # )
-  # ```
+  # A function defined by the module.
   struct Function
-    # Index into the type section specifying the function signature
+    # Type section index of the signature.
     getter type_idx : UInt32
-    # Local variable types (in addition to parameters)
+    # Types of the local variables that follow the parameters.
     getter locals : Array(Types::ValueType)
-    # Function body as a sequence of instructions
+    # The instructions.
     getter body : Expression
 
-    # Creates a new function definition.
-    #
-    # - *type_idx* : Index of the function's type signature
-    # - *locals* : Additional local variables (beyond parameters)
-    # - *body* : The function's instruction sequence
-    def initialize(@type_idx, @locals, @body)
-    end
-
-    # Serializes a summary of this function definition to JSON.
-    #
-    # Writes `type_idx`, `locals`, and `body_size` fields to *json*.
-    #
-    # - *json* : The JSON builder to write to
-    def to_json(json : JSON::Builder) : Nil
-      json.object do
-        json.field "type_idx", @type_idx
-        json.field "locals" do
-          json.array do
-            @locals.each { |t| json.string(t.to_s) }
-          end
-        end
-        json.field "body_size", @body.size
-      end
+    # Creates a function.
+    def initialize(@type_idx : UInt32, @locals : Array(Types::ValueType), @body : Expression)
     end
   end
 
-  # WebAssembly global variable definition.
-  #
-  # Represents a global variable defined within the module. Globals have a type
-  # (including mutability) and an initializer expression that must be a constant
-  # expression.
-  #
-  # ```
-  # # Immutable i32 global initialized to 42
-  # global = Awsm::AST::Global.new(
-  #   Awsm::Types::GlobalType.new(Awsm::Types::ValueType::I32, mutable: false),
-  #   [Awsm::AST::I32ConstInstruction.new(42)] of Awsm::AST::Instruction
-  # )
-  # ```
+  # A table defined by the module.
+  struct Table
+    # The table's type.
+    getter table_type : Types::TableType
+    # Constant expression for the initial elements, or `nil` for null.
+    getter init : Expression?
+
+    # Creates a table.
+    def initialize(@table_type : Types::TableType, @init : Expression? = nil)
+    end
+  end
+
+  # A global defined by the module.
   struct Global
-    # Type and mutability of the global
+    # The global's type.
     getter global_type : Types::GlobalType
-    # Constant initializer expression
+    # Constant expression for the initial value.
     getter init : Expression
 
-    # Creates a new global definition.
-    #
-    # - *global_type* : The type and mutability
-    # - *init* : Constant expression to initialize the global
-    def initialize(@global_type, @init)
+    # Creates a global.
+    def initialize(@global_type : Types::GlobalType, @init : Expression)
     end
   end
 
-  # WebAssembly table element segment.
-  #
-  # Element segments initialize regions of tables with function references or
-  # other reference types. They can be active (automatically initialized at
-  # instantiation), passive (used with table.init), or declarative (used for
-  # validation only).
-  #
-  # ```
-  # # Active element: initialize table 0 at offset 0
-  # elem = Awsm::AST::Element.active(
-  #   table_idx: 0_u32,
-  #   offset: [Awsm::AST::I32ConstInstruction.new(0)] of Awsm::AST::Instruction,
-  #   elem_type: Awsm::Types::ValueType::FuncRef,
-  #   init: [
-  #     [Awsm::AST::RefFuncInstruction.new(0_u32)] of Awsm::AST::Instruction,
-  #     [Awsm::AST::RefFuncInstruction.new(1_u32)] of Awsm::AST::Instruction,
-  #   ]
-  # )
-  # ```
+  # An element segment: references to copy into tables.
   struct Element
-    # Element segment mode.
-    #
-    # ```
-    # mode = Awsm::AST::Element::Mode::Active
-    # mode.active? # => true
-    # ```
+    # When a segment is copied.
     enum Mode
-      # Automatically initialize table at instantiation
+      # During instantiation.
       Active
-      # Can be used with table.init instruction
+      # On demand, by `table.init` and the array instructions.
       Passive
-      # For validation only (forward declarations)
+      # Never; the segment only makes functions available to `ref.func`.
       Declarative
     end
 
-    # Mode of the element segment
+    # When the segment is copied.
     getter mode : Mode
-    # Table index (for active mode only)
+    # Destination table of an active segment.
     getter table_idx : UInt32?
-    # Offset expression (for active mode only)
+    # Constant expression for the destination index of an active segment.
     getter offset : Expression?
-    # Type of elements in this segment
+    # Reference type of the elements.
     getter elem_type : Types::ValueType
-    # Initializer expressions for each element
+    # One constant expression per element.
     getter init : Array(Expression)
 
-    # Creates a new element segment.
-    #
-    # - *mode* : Whether the segment is active, passive, or declarative
-    # - *table_idx* : Target table index (present for active segments, `nil` otherwise)
-    # - *offset* : Constant offset expression (present for active segments, `nil` otherwise)
-    # - *elem_type* : Value type of elements in this segment
-    # - *init* : Initializer expressions for each element
-    def initialize(@mode, @table_idx, @offset, @elem_type, @init)
+    # Creates a segment. `.active`, `.passive` and `.declarative` are simpler.
+    def initialize(@mode : Mode, @table_idx : UInt32?, @offset : Expression?,
+                   @elem_type : Types::ValueType, @init : Array(Expression))
     end
 
-    # Creates an active element segment.
-    #
-    # Active segments are automatically copied to the table at instantiation.
-    # Returns a new `Element` configured in `Mode::Active`.
-    #
-    # - *table_idx* : Index of the target table
-    # - *offset* : Constant expression for the offset in the table
-    # - *elem_type* : Type of elements
-    # - *init* : Initializer expressions for each element
-    #
-    # ```
-    # elem = Awsm::AST::Element.active(
-    #   0_u32,
-    #   [Awsm::AST::I32ConstInstruction.new(0)] of Awsm::AST::Instruction,
-    #   Awsm::Types::ValueType::FuncRef,
-    #   [[Awsm::AST::RefFuncInstruction.new(0_u32)] of Awsm::AST::Instruction]
-    # )
-    # ```
+    # Creates a segment that is copied during instantiation.
     def self.active(table_idx : UInt32, offset : Expression, elem_type : Types::ValueType, init : Array(Expression))
       new(Mode::Active, table_idx, offset, elem_type, init)
     end
 
-    # Creates a passive element segment.
-    #
-    # Passive segments must be explicitly copied using the `table.init` instruction.
-    # Returns a new `Element` configured in `Mode::Passive`.
-    #
-    # - *elem_type* : Type of elements
-    # - *init* : Initializer expressions for each element
+    # Creates a segment that is copied on demand.
     def self.passive(elem_type : Types::ValueType, init : Array(Expression))
       new(Mode::Passive, nil, nil, elem_type, init)
     end
 
-    # Creates a declarative element segment.
-    #
-    # Declarative segments are used for validation only and are not instantiated.
-    # Returns a new `Element` configured in `Mode::Declarative`.
-    #
-    # - *elem_type* : Type of elements
-    # - *init* : Initializer expressions for each element
+    # Creates a segment that only declares references.
     def self.declarative(elem_type : Types::ValueType, init : Array(Expression))
       new(Mode::Declarative, nil, nil, elem_type, init)
     end
   end
 
-  # WebAssembly data segment.
-  #
-  # Data segments initialize regions of linear memory with static data. They
-  # can be active (automatically initialized at instantiation) or passive
-  # (used with memory.init).
-  #
-  # ```
-  # # Active data: initialize memory 0 at offset 0x100
-  # data = Awsm::AST::Data.active(
-  #   mem_idx: 0_u32,
-  #   offset: [Awsm::AST::I32ConstInstruction.new(0x100)] of Awsm::AST::Instruction,
-  #   init: "Hello, WebAssembly!".to_slice
-  # )
-  # ```
+  # A data segment: bytes to copy into a memory.
   struct Data
-    # Data segment mode.
-    #
-    # ```
-    # mode = Awsm::AST::Data::Mode::Passive
-    # mode.passive? # => true
-    # ```
+    # When a segment is copied.
     enum Mode
-      # Automatically initialize memory at instantiation
+      # During instantiation.
       Active
-      # Can be used with memory.init instruction
+      # On demand, by `memory.init` and the array instructions.
       Passive
     end
 
-    # Mode of the data segment
+    # When the segment is copied.
     getter mode : Mode
-    # Memory index (for active mode only)
+    # Destination memory of an active segment.
     getter mem_idx : UInt32?
-    # Offset expression (for active mode only)
+    # Constant expression for the destination address of an active segment.
     getter offset : Expression?
-    # Raw byte data to initialize
+    # The bytes.
     getter init : Bytes
 
-    # Creates a new data segment.
-    #
-    # - *mode* : Whether the segment is active or passive
-    # - *mem_idx* : Target memory index (present for active segments, `nil` otherwise)
-    # - *offset* : Constant offset expression (present for active segments, `nil` otherwise)
-    # - *init* : Raw bytes to initialize
-    def initialize(@mode, @mem_idx, @offset, @init)
+    # Creates a segment. `.active` and `.passive` are simpler.
+    def initialize(@mode : Mode, @mem_idx : UInt32?, @offset : Expression?, @init : Bytes)
     end
 
-    # Creates an active data segment.
-    #
-    # Active segments are automatically copied to memory at instantiation.
-    # Returns a new `Data` configured in `Mode::Active`.
-    #
-    # - *mem_idx* : Index of the target memory
-    # - *offset* : Constant expression for the offset in memory
-    # - *init* : Raw bytes to copy
-    #
-    # ```
-    # seg = Awsm::AST::Data.active(
-    #   0_u32,
-    #   [Awsm::AST::I32ConstInstruction.new(0)] of Awsm::AST::Instruction,
-    #   "hello".to_slice
-    # )
-    # ```
+    # Creates a segment that is copied during instantiation.
     def self.active(mem_idx : UInt32, offset : Expression, init : Bytes)
       new(Mode::Active, mem_idx, offset, init)
     end
 
-    # Creates a passive data segment.
-    #
-    # Passive segments must be explicitly copied using the `memory.init` instruction.
-    # Returns a new `Data` configured in `Mode::Passive`.
-    #
-    # - *init* : Raw bytes available for copying
+    # Creates a segment that is copied on demand.
     def self.passive(init : Bytes)
       new(Mode::Passive, nil, nil, init)
     end
   end
 
-  # WebAssembly custom section.
-  #
-  # Custom sections contain arbitrary data identified by a name. They are
-  # ignored by the WebAssembly runtime but can be used by tools for debugging
-  # information, metadata, etc.
-  #
-  # ```
-  # # Custom section with name table (for debugging)
-  # custom = Awsm::AST::CustomSection.new("name", Bytes[1, 2, 3])
-  # ```
-  struct CustomSection
-    # Name identifying the custom section
-    getter name : String
-    # Raw binary data of the custom section
-    getter data : Bytes
+  # Binary sections that carry module contents, in the order they must appear.
+  # `SectionKind#id` is the byte that identifies one.
+  enum SectionKind : UInt8
+    Type
+    Import
+    Function
+    Table
+    Memory
+    Tag
+    Global
+    Export
+    Start
+    Element
+    DataCount
+    Code
+    Data
 
-    # Creates a new custom section.
-    #
-    # - *name* : The section name
-    # - *data* : The section's binary payload
-    def initialize(@name, @data)
+    # Binary identifier of the section.
+    def id : UInt8
+      case self
+      in Type      then 1_u8
+      in Import    then 2_u8
+      in Function  then 3_u8
+      in Table     then 4_u8
+      in Memory    then 5_u8
+      in Tag       then 13_u8
+      in Global    then 6_u8
+      in Export    then 7_u8
+      in Start     then 8_u8
+      in Element   then 9_u8
+      in DataCount then 12_u8
+      in Code      then 10_u8
+      in Data      then 11_u8
+      end
+    end
+
+    # The section with binary identifier *id*, or `nil`.
+    def self.from_id?(id : UInt8) : SectionKind?
+      each { |kind| return kind if kind.id == id }
+      nil
     end
   end
 
-  # Complete WebAssembly module.
-  #
-  # The `Module` class represents a fully parsed WebAssembly module containing
-  # all sections: types, imports, functions, tables, memories, globals, exports,
-  # start function, elements, code, data, and custom sections.
-  #
-  # WebAssembly modules use index spaces for different kinds of definitions.
-  # For functions, tables, memories, and globals, imported items come first
-  # in the index space, followed by locally defined items.
+  # A custom section: named bytes that do not affect execution.
+  struct CustomSection
+    # Section name.
+    getter name : String
+    # Section contents after the name.
+    getter data : Bytes
+    # The section this one directly follows, or `nil` if it comes before all
+    # others.
+    getter after : SectionKind?
+
+    # Creates a custom section, by default at the end of the module.
+    def initialize(@name : String, @data : Bytes, @after : SectionKind? = SectionKind::Data)
+    end
+  end
+
+  # A core WebAssembly module.
   #
   # ```
-  # module_ast = Awsm::AST::Module.new
-  #
-  # # Add type signature
-  # module_ast.types << Awsm::Types::FuncType.new(
-  #   [] of Awsm::Types::ValueType,
-  #   [Awsm::Types::ValueType::I32]
-  # )
-  #
-  # # Add function
-  # module_ast.function_types << 0_u32
-  # module_ast.functions << Awsm::AST::Function.new(
-  #   type_idx: 0_u32,
-  #   locals: [] of Awsm::Types::ValueType,
-  #   body: [Awsm::AST::I32ConstInstruction.new(42)] of Awsm::AST::Instruction
-  # )
-  #
-  # # Export the function
-  # module_ast.exports << Awsm::AST::Export.new("answer", Awsm::Types::ExternalKind::Function, 0_u32)
+  # i32 = Awsm::Types::ValueType::I32
+  # mod = Awsm::AST::Module.new
+  # mod.types << Awsm::Types::FuncType.new([] of Awsm::Types::ValueType, [i32])
+  # body = [Awsm::AST::I32ConstInstruction.new(42)] of Awsm::AST::Instruction
+  # mod.functions << Awsm::AST::Function.new(0_u32, [] of Awsm::Types::ValueType, body)
+  # mod.exports << Awsm::AST::Export.new("answer", Awsm::Types::ExternalKind::Function, 0_u32)
   # ```
   class Module
-    # Source filename for this module (optional, for logging/debugging)
+    # Deepest nesting of blocks the parsers accept. Everything that walks a
+    # function body recursively can rely on this bound.
+    MAX_BLOCK_DEPTH = 4096
+
+    # File the module was read from, for diagnostics.
     property filename : String?
-
-    # Custom sections (can appear multiple times throughout the module)
-    getter custom_sections : Array(CustomSection)
-
-    # Type section - function signatures used by functions
-    getter types : Array(Types::FuncType)
-
-    # Full Wasm 3.0 subtype table (parallel to types, supports struct/array/func/sub)
-    getter sub_types : Array(Types::SubType)
-
-    # Tag section (section id 13, Wasm 3.0 Exception Handling)
-    getter tags : Array(Types::TagType)
-
-    # Import section - external definitions required by the module
-    getter imports : Array(Import)
-
-    # Function section - type indices for locally defined functions (not imported)
-    getter function_types : Array(UInt32)
-
-    # Table section - locally defined tables
-    getter tables : Array(Types::TableType)
-
-    # Memory section - locally defined linear memories
-    getter memories : Array(Types::MemType)
-
-    # Global section - locally defined global variables
-    getter globals : Array(Global)
-
-    # Export section - definitions made available to the embedder
-    getter exports : Array(Export)
-
-    # Start section - optional function to run at instantiation
+    # Type definitions.
+    getter types = Types::TypeSection.new
+    # Imports. They come first in each index space.
+    getter imports = [] of Import
+    # Functions defined by the module.
+    getter functions = [] of Function
+    # Tables defined by the module.
+    getter tables = [] of Table
+    # Memories defined by the module.
+    getter memories = [] of Types::MemType
+    # Exception tags defined by the module.
+    getter tags = [] of Types::TagType
+    # Globals defined by the module.
+    getter globals = [] of Global
+    # Exports.
+    getter exports = [] of Export
+    # Index of the function to run after instantiation.
     property start : UInt32?
+    # Element segments.
+    getter elements = [] of Element
+    # Data segments.
+    getter data = [] of Data
+    # Custom sections in order of appearance.
+    getter custom_sections = [] of CustomSection
 
-    # Element section - table initialization segments
-    getter elements : Array(Element)
-
-    # Code section - function bodies (must align with function_types)
-    getter functions : Array(Function)
-
-    # Data section - memory initialization segments
-    getter data : Array(Data)
-
-    # Creates a new empty module.
-    #
-    # - *filename* : Optional source filename associated with this module
+    # Creates an empty module.
     def initialize(@filename : String? = nil)
-      @custom_sections = [] of CustomSection
-      @types = [] of Types::FuncType
-      @sub_types = [] of Types::SubType
-      @tags = [] of Types::TagType
-      @imports = [] of Import
-      @function_types = [] of UInt32
-      @tables = [] of Types::TableType
-      @memories = [] of Types::MemType
-      @globals = [] of Global
-      @exports = [] of Export
-      @start = nil
-      @elements = [] of Element
-      @functions = [] of Function
-      @data = [] of Data
     end
 
-    # Serializes a summary of this module to JSON.
-    #
-    # Writes the module's `filename` field to *json*.
-    #
-    # - *json* : The JSON builder to write to
-    def to_json(json : JSON::Builder) : Nil
-      json.object do
-        json.field "filename", @filename
+    {% for kind in %w(function table memory global tag) %}
+      # Number of {{kind.id}} imports, which is the index of the first
+      # {{kind.id}} the module defines itself.
+      def import_{{(kind == "function" ? "func" : kind).id}}_count : UInt32
+        @imports.count(&.kind.{{kind.id}}?).to_u32
       end
-    end
+    {% end %}
 
-    # Returns the total number of functions (imported + locally defined) as a `UInt32`.
-    #
-    # Function indices start with imports followed by locally defined functions.
+    # Number of functions, imports included.
     def function_count : UInt32
       import_func_count + @functions.size.to_u32
-    end
-
-    # Returns the number of imported functions as a `UInt32`.
-    def import_func_count : UInt32
-      @imports.count { |i| i.kind.function? }.to_u32
-    end
-
-    # Returns the number of imported tables as a `UInt32`.
-    def import_table_count : UInt32
-      @imports.count { |i| i.kind.table? }.to_u32
-    end
-
-    # Returns the number of imported memories as a `UInt32`.
-    def import_memory_count : UInt32
-      @imports.count { |i| i.kind.memory? }.to_u32
-    end
-
-    # Returns the number of imported globals as a `UInt32`.
-    def import_global_count : UInt32
-      @imports.count { |i| i.kind.global? }.to_u32
-    end
-
-    # Returns the number of imported tags as a `UInt32`.
-    def import_tag_count : UInt32
-      @imports.count { |i| i.kind.tag? }.to_u32
-    end
-
-    # Validates basic module structure constraints.
-    #
-    # Checks:
-    # - No duplicate export names
-    # - Function section and code section have matching sizes
-    #
-    # Raises `Error::DuplicateExport` or `Error::ValidationError` if any
-    # constraint is violated. Returns `nil` on success.
-    #
-    # ```
-    # mod = Awsm::AST::Module.new
-    # mod.validate_structure
-    # ```
-    def validate_structure : Nil
-      # Note: Multi-memory and multiple tables are allowed in WebAssembly 2.0/3.0.
-
-      # Check for duplicate exports
-      export_names = Set(String).new
-      @exports.each do |exp|
-        raise Error::DuplicateExport.new(exp.name) if export_names.includes?(exp.name)
-        export_names << exp.name
-      end
-
-      # Function section and code section must have same length
-      # Note: function_types are for defined functions only (not imported)
-      if @function_types.size != @functions.size
-        raise Error::ValidationError.new(
-          "Function section size (#{@function_types.size}) != Code section size (#{@functions.size})"
-        )
-      end
     end
   end
 end

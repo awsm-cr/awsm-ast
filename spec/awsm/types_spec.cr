@@ -1,5 +1,7 @@
 require "../spec_helper"
 
+private alias VT = Awsm::Types::ValueType
+
 describe Awsm::Types::ValueType do
   it "creates value types from bytes" do
     Awsm::Types::ValueType.from_byte(0x7F).should eq(Awsm::Types::ValueType::I32)
@@ -7,6 +9,33 @@ describe Awsm::Types::ValueType do
     Awsm::Types::ValueType.from_byte(0x7D).should eq(Awsm::Types::ValueType::F32)
     Awsm::Types::ValueType.from_byte(0x7C).should eq(Awsm::Types::ValueType::F64)
     Awsm::Types::ValueType.from_byte(0x70).should eq(Awsm::Types::ValueType::FuncRef)
+  end
+
+  it "distinguishes every kind of reference" do
+    VT::FuncRef.func_ref?.should be_true
+    VT.ref(Awsm::Types::AbstractHeapType::Func, nullable: false).func_ref?.should be_false
+    concrete = VT.ref(3_u32, nullable: false)
+    concrete.to_s.should eq("(ref 3)")
+    concrete.reference?.should be_true
+    concrete.defaultable?.should be_false
+    concrete.ref_type!.with_nullable(true).to_s.should eq("(ref null 3)")
+    VT::NullExternRef.to_s.should eq("nullexternref")
+    VT::I32.number?.should be_true
+    VT.bottom.to_s.should eq("bot")
+    expect_raises(Awsm::Error::ValidationError) { VT::I32.ref_type! }
+    expect_raises(Awsm::Error::ParseError) { concrete.to_byte }
+    expect_raises(Awsm::Error::ParseError) { VT.from_byte(0x64) }
+    {% for name in %w(i32 i64 f32 f64 v128 func_ref extern_ref any_ref eq_ref i31_ref struct_ref array_ref exn_ref null_ref null_extern_ref null_func_ref null_exn_ref) %}
+      VT::{{name.camelcase.id}}.{{name.id}}?.should be_true
+      VT.from_byte(VT::{{name.camelcase.id}}.to_byte).should eq(VT::{{name.camelcase.id}})
+    {% end %}
+  end
+
+  it "parses heap type keywords" do
+    Awsm::Types::AbstractHeapType.each { |t| Awsm::Types::AbstractHeapType.from_wat(t.to_wat).should eq(t) }
+    Awsm::Types::AbstractHeapType.from_wat("funcref").should be_nil
+    Awsm::Types::HeapType.bottom.to_s.should eq("bot")
+    Awsm::Types::HeapType.concrete(UInt32::MAX).type_index.should eq(UInt32::MAX)
   end
 
   it "converts to string" do
