@@ -130,6 +130,7 @@ module Awsm::Types
     # references inside the group are relative to its start, all others are
     # canonical identifiers. List lengths make the encoding unambiguous.
     private def group_key(section, group, resolved) : ::Array(Int64)
+      Work.spend(group.size)
       key = [group.size.to_i64]
       group.each do |index|
         type = section[index]

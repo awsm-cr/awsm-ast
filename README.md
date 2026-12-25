@@ -26,6 +26,8 @@ Use `awsm-ast` directly when building WebAssembly tooling in Crystal — such as
   - `Awsm::Runtime::V128` (128-bit vector value with lane accessors for `i8x16`, `i16x8`, `i32x4`, `i64x2`, `f32x4`, `f64x2`)
 - **Typed Error Hierarchy (`Awsm::Error`)**:
   - `InvalidMagic`, `InvalidVersion`, `UnknownSection`, `UnexpectedEnd`, `ParseError`, `ValidationError`, `Unreachable`, `DivisionByZero`, `IntegerOverflow`, `MemoryAccessOutOfBounds`, `CallStackLimitExceeded`, `TypeMismatch`, and more
+- **Limits on work (`Awsm::WorkLimit`)**:
+  - Bounds how much decoding, validating, optimizing and compiling may do in a block, lets other fibers run meanwhile, and stops it on request from any fiber or thread
 - **LEB128 Primitives (`Awsm::LEB128`)**:
   - Unsigned and signed 32-bit/64-bit LEB128 encoding and decoding with overflow protection
 

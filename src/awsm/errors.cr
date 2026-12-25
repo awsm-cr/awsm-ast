@@ -326,6 +326,23 @@ module Awsm::Error
   # Runtime Errors (Traps)
   # ====================
 
+  # Raised when loading or compiling takes more work than a `WorkLimit` allows.
+  class WorkLimitExceeded < Base
+    # The limit.
+    getter maximum : UInt64
+
+    def initialize(@maximum : UInt64)
+      super("loading or compiling takes more than #{maximum} units of work")
+    end
+  end
+
+  # Raised by loading or compiling after `WorkLimit#interrupt`.
+  class WorkInterrupted < Base
+    def initialize
+      super("loading or compiling was interrupted")
+    end
+  end
+
   # Base exception class for errors occurring during WebAssembly execution.
   #
   # ```
