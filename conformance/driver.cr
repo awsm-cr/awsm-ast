@@ -33,7 +33,7 @@ module Driver
     # How it ended, in words.
     def ending : String
       return "timeout" unless status = @status
-      status.normal_exit? ? "exit status #{status.exit_code}" : "signal #{status.exit_signal}"
+      (code = status.exit_code?) ? "exit status #{code}" : "signal #{status.exit_signal?}"
     end
   end
 
