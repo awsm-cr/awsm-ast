@@ -71,27 +71,47 @@ module Awsm::Types
     end
   end
 
+  # Whether something may be used by several threads at once, as in the
+  # shared-everything-threads proposal. Shared and unshared types are never
+  # subtypes of each other.
+  enum Sharedness : UInt8
+    Unshared
+    Shared
+    # Matches both. It only arises while validating unreachable code.
+    Either
+
+    # Whether something of this sharedness can be used where *expected* is.
+    def matches?(expected : Sharedness) : Bool
+      self == expected || either?
+    end
+  end
+
   # The type a reference points to: an abstract heap type or an index into the
   # module's type section.
   #
   # ```
   # Awsm::Types::HeapType.abstract(Awsm::Types::AbstractHeapType::Func).to_s # => "func"
   # Awsm::Types::HeapType.concrete(3_u32).to_s                               # => "3"
+  # Awsm::Types::HeapType.abstract(:any, :shared).to_s                       # => "(shared any)"
   # ```
   struct HeapType
     # Code of `HeapType.bottom`; outside the range of real encodings.
     private BOTTOM_CODE = Int64::MIN
 
+    # Distance between the codes of the same abstract type for each `Sharedness`.
+    private SHARE_STEP = 0x100_i64
+
     # The signed 33-bit integer used by the binary format: a type index when
-    # it is not negative, an abstract heap type otherwise.
+    # it is not negative, an abstract heap type otherwise. Shared abstract types
+    # take two bytes in the binary format, and have a number below -128 here.
     getter code : Int64
 
     protected def initialize(@code : Int64)
     end
 
     # Creates an abstract heap type.
-    def self.abstract(type : AbstractHeapType) : HeapType
-      new(type.value.to_i64 - 0x80)
+    def self.abstract(type : AbstractHeapType, sharedness : Sharedness = Sharedness::Unshared) : HeapType
+      new(type.value.to_i64 - 0x80 - SHARE_STEP * sharedness.value)
     end
 
     # Creates a reference to the type at *index* in the type section.
@@ -107,7 +127,14 @@ module Awsm::Types
 
     # The abstract heap type, or `nil` for a concrete or bottom one.
     def abstract_type : AbstractHeapType?
-      AbstractHeapType.from_value((@code + 0x80).to_u8) if abstract?
+      AbstractHeapType.from_value(((@code + 0x80) & 0xFF).to_u8) if abstract?
+    end
+
+    # Sharedness of an abstract type or the bottom type, or `nil` for a concrete
+    # type, for which it is part of the definition.
+    def sharedness : Sharedness?
+      return Sharedness::Either if bottom?
+      Sharedness.from_value(((-1 - @code) // SHARE_STEP).to_u8) if abstract?
     end
 
     # The type section index, or `nil` for an abstract or bottom type.
@@ -133,7 +160,11 @@ module Awsm::Types
     # Writes the text format form: a keyword or an index.
     def to_s(io : IO) : Nil
       if type = abstract_type
-        io << type.to_wat
+        case sharedness.not_nil!
+        in .unshared? then io << type.to_wat
+        in .shared?   then io << "(shared " << type.to_wat << ')'
+        in .either?   then io << "(shared? " << type.to_wat << ')'
+        end
       elsif bottom?
         io << "bot"
       else
@@ -159,8 +190,8 @@ module Awsm::Types
     end
 
     # Creates a reference to an abstract heap type.
-    def self.new(type : AbstractHeapType, nullable : Bool = true) : self
-      new(HeapType.abstract(type), nullable)
+    def self.new(type : AbstractHeapType, nullable : Bool = true, sharedness : Sharedness = Sharedness::Unshared) : self
+      new(HeapType.abstract(type, sharedness), nullable)
     end
 
     # The same type with the given nullability.
@@ -170,7 +201,7 @@ module Awsm::Types
 
     # Writes the text format form, using the shorthand where one exists.
     def to_s(io : IO) : Nil
-      if @nullable && (type = @heap_type.abstract_type)
+      if @nullable && @heap_type.sharedness.try(&.unshared?) && (type = @heap_type.abstract_type)
         io << type.shorthand
       else
         io << (@nullable ? "(ref null " : "(ref ") << @heap_type << ')'
@@ -210,8 +241,8 @@ module Awsm::Types
     end
 
     # Creates a reference to an abstract heap type.
-    def self.ref(type : AbstractHeapType, nullable : Bool = true) : ValueType
-      ref(HeapType.abstract(type), nullable)
+    def self.ref(type : AbstractHeapType, nullable : Bool = true, sharedness : Sharedness = Sharedness::Unshared) : ValueType
+      ref(HeapType.abstract(type, sharedness), nullable)
     end
 
     # Creates a reference to the type section entry at *type_index*.
@@ -308,7 +339,7 @@ module Awsm::Types
     # `Error::ParseError` for a type that needs more than one byte.
     def to_byte : UInt8
       return @tag if number? || v128?
-      if @tag == REF_NULL && (type = @heap_type.abstract_type)
+      if @tag == REF_NULL && @heap_type.sharedness.try(&.unshared?) && (type = @heap_type.abstract_type)
         return type.value
       end
       raise Error::ParseError.new("#{self} has no one-byte encoding")

@@ -34,6 +34,8 @@ module Awsm::AST
     RefI31           = 0x1C
     I31GetS          = 0x1D
     I31GetU          = 0x1E
+    # From the shared-everything-threads proposal.
+    RefI31Shared = 0x1F
 
     # Text format name, for example `"array.len"`.
     def to_name : String
@@ -78,6 +80,7 @@ module Awsm::AST
     GcOpcode::RefI31           => "ref.i31",
     GcOpcode::I31GetS          => "i31.get_s",
     GcOpcode::I31GetU          => "i31.get_u",
+    GcOpcode::RefI31Shared     => "ref.i31_shared",
   }
 
   private GC_OPCODE_NAMES_INDEX = GC_OPCODE_NAMES.to_a.reverse!.to_h { |opcode, name| {name, opcode} }

@@ -64,9 +64,11 @@ module Awsm::Types
     getter limits : Limits
     # Reference type of the elements.
     getter elem_type : ValueType
+    # Whether several threads may use the table at the same time.
+    getter? shared : Bool
 
     # Creates a table type.
-    def initialize(@limits : Limits, @elem_type : ValueType)
+    def initialize(@limits : Limits, @elem_type : ValueType, @shared : Bool = false)
     end
 
     # Whether the table uses 64-bit indices.
@@ -81,6 +83,7 @@ module Awsm::Types
 
     # Writes the text format form, for example `1 2 funcref`.
     def to_s(io : IO) : Nil
+      io << "shared " if shared?
       io << @limits << ' ' << @elem_type
     end
   end
@@ -91,16 +94,20 @@ module Awsm::Types
     getter value_type : ValueType
     # Whether it can be assigned.
     getter mutable : Bool
+    # Whether several threads may use the global at the same time.
+    getter? shared : Bool
 
     # Creates a global type.
-    def initialize(@value_type : ValueType, @mutable : Bool)
+    def initialize(@value_type : ValueType, @mutable : Bool, @shared : Bool = false)
     end
 
-    # Writes the text format form, for example `(mut i32)`.
+    # Writes the text format form, for example `(mut i32)` or `(shared mut i32)`.
     def to_s(io : IO) : Nil
-      io << "(mut " if @mutable
+      io << '(' if @mutable || shared?
+      io << "shared " if shared?
+      io << "mut " if @mutable
       io << @value_type
-      io << ')' if @mutable
+      io << ')' if @mutable || shared?
     end
   end
 

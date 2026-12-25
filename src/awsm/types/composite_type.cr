@@ -160,9 +160,12 @@ module Awsm::Types
     getter super_types : Array(UInt32)
     # The type itself.
     getter composite : CompositeType
+    # Whether several threads may use functions or objects of the type, as in the
+    # shared-everything-threads proposal.
+    getter? shared : Bool
 
     # Creates a type definition.
-    def initialize(@composite : CompositeType, @final : Bool = true, @super_types : Array(UInt32) = [] of UInt32)
+    def initialize(@composite : CompositeType, @final : Bool = true, @super_types : Array(UInt32) = [] of UInt32, @shared : Bool = false)
     end
 
     # The composite type if it is a function type.
@@ -180,14 +183,15 @@ module Awsm::Types
       @composite.as?(ArrayType)
     end
 
-    # Writes the composite type, preceded by `sub` or `sub final` and the
-    # supertypes unless it is final and has none.
+    # Writes the composite type, preceded by `shared` if it is, and by `sub` or
+    # `sub final` and the supertypes unless it is final and has none.
     def to_s(io : IO) : Nil
       unless final? && @super_types.empty?
         io << "sub "
         io << "final " if final?
         @super_types.each { |index| io << index << ' ' }
       end
+      io << "shared " if shared?
       io << @composite
     end
   end

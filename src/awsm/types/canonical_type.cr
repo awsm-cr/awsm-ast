@@ -15,12 +15,14 @@ module Awsm::Types
     getter id : UInt32
     # Whether this is a function, struct or array type.
     getter kind : Kind
+    # Whether this is a shared type.
+    getter? shared : Bool
     # Every type this one is a subtype of, from the root of its hierarchy down
     # to this type itself. The position of a type in its own list is its
     # depth, so a subtype test is a single lookup.
     getter supertypes : ::Array(CanonicalType)
 
-    protected def initialize(@id : UInt32, @kind : Kind, parent : CanonicalType?)
+    protected def initialize(@id : UInt32, @kind : Kind, @shared : Bool, parent : CanonicalType?)
       @supertypes = parent ? parent.supertypes.dup : [] of CanonicalType
       @supertypes << self
     end

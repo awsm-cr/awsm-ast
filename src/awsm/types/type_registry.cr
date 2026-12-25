@@ -71,7 +71,7 @@ module Awsm::Types
              in StructType then CanonicalType::Kind::Struct
              in ArrayType  then CanonicalType::Kind::Array
              end
-      CanonicalType.new(@next_id + group.size, kind, parent)
+      CanonicalType.new(@next_id + group.size, kind, type.shared?, parent)
     end
 
     private def check_supertype(section, index, resolved) : Nil
@@ -81,7 +81,7 @@ module Awsm::Types
       if parent.final?
         raise Error::ValidationError.new("Type #{index} extends final type #{super_index}")
       end
-      unless resolved.matches?(type.composite, parent.composite)
+      unless type.shared? == parent.shared? && resolved.matches?(type.composite, parent.composite)
         raise Error::ValidationError.new("Type #{index} does not match its supertype #{super_index}")
       end
     end
@@ -101,6 +101,16 @@ module Awsm::Types
           type_index = value_type.ref_type.try(&.heap_type.type_index) || next
           raise Error::UnknownType.new(type_index) if type_index >= group.end
         end
+        check_contents(section, index) if type.shared?
+      end
+    end
+
+    # Requires everything in a shared type to be shared.
+    private def check_contents(section, index) : Nil
+      each_value_type(section[index].composite) do |value_type|
+        next unless heap_type = value_type.ref_type.try(&.heap_type)
+        shared = heap_type.type_index.try { |type_index| section[type_index].shared? } || heap_type.sharedness.try(&.shared?)
+        raise Error::ValidationError.new("Shared type #{index} must contain shared types only") unless shared
       end
     end
 
@@ -123,7 +133,7 @@ module Awsm::Types
       key = [group.size.to_i64]
       group.each do |index|
         type = section[index]
-        key << (type.final? ? 1_i64 : 0_i64)
+        key << (type.final? ? 1_i64 : 0_i64) + (type.shared? ? 2_i64 : 0_i64)
         key << type.super_types.size.to_i64
         type.super_types.each { |super_index| append_index(key, super_index, group, resolved) }
         append_composite(key, type.composite, group, resolved)

@@ -112,25 +112,28 @@ module Awsm::AST
     getter elem_type : Types::ValueType
     # One constant expression per element.
     getter init : Array(Expression)
+    # Whether several threads may use the segment at the same time, as in the
+    # shared-everything-threads proposal.
+    getter? shared : Bool
 
     # Creates a segment. `.active`, `.passive` and `.declarative` are simpler.
     def initialize(@mode : Mode, @table_idx : UInt32?, @offset : Expression?,
-                   @elem_type : Types::ValueType, @init : Array(Expression))
+                   @elem_type : Types::ValueType, @init : Array(Expression), @shared : Bool = false)
     end
 
     # Creates a segment that is copied during instantiation.
-    def self.active(table_idx : UInt32, offset : Expression, elem_type : Types::ValueType, init : Array(Expression))
-      new(Mode::Active, table_idx, offset, elem_type, init)
+    def self.active(table_idx : UInt32, offset : Expression, elem_type : Types::ValueType, init : Array(Expression), shared : Bool = false)
+      new(Mode::Active, table_idx, offset, elem_type, init, shared)
     end
 
     # Creates a segment that is copied on demand.
-    def self.passive(elem_type : Types::ValueType, init : Array(Expression))
-      new(Mode::Passive, nil, nil, elem_type, init)
+    def self.passive(elem_type : Types::ValueType, init : Array(Expression), shared : Bool = false)
+      new(Mode::Passive, nil, nil, elem_type, init, shared)
     end
 
     # Creates a segment that only declares references.
-    def self.declarative(elem_type : Types::ValueType, init : Array(Expression))
-      new(Mode::Declarative, nil, nil, elem_type, init)
+    def self.declarative(elem_type : Types::ValueType, init : Array(Expression), shared : Bool = false)
+      new(Mode::Declarative, nil, nil, elem_type, init, shared)
     end
   end
 
@@ -152,19 +155,22 @@ module Awsm::AST
     getter offset : Expression?
     # The bytes.
     getter init : Bytes
+    # Whether several threads may use the segment at the same time, as in the
+    # shared-everything-threads proposal.
+    getter? shared : Bool
 
     # Creates a segment. `.active` and `.passive` are simpler.
-    def initialize(@mode : Mode, @mem_idx : UInt32?, @offset : Expression?, @init : Bytes)
+    def initialize(@mode : Mode, @mem_idx : UInt32?, @offset : Expression?, @init : Bytes, @shared : Bool = false)
     end
 
     # Creates a segment that is copied during instantiation.
-    def self.active(mem_idx : UInt32, offset : Expression, init : Bytes)
-      new(Mode::Active, mem_idx, offset, init)
+    def self.active(mem_idx : UInt32, offset : Expression, init : Bytes, shared : Bool = false)
+      new(Mode::Active, mem_idx, offset, init, shared)
     end
 
     # Creates a segment that is copied on demand.
-    def self.passive(init : Bytes)
-      new(Mode::Passive, nil, nil, init)
+    def self.passive(init : Bytes, shared : Bool = false)
+      new(Mode::Passive, nil, nil, init, shared)
     end
   end
 

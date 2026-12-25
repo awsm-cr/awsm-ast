@@ -31,6 +31,18 @@ module Awsm::Types
       @types.unsafe_fetch(index)
     end
 
+    # Sharedness of *type*.
+    def sharedness(type : HeapType) : Sharedness
+      type.sharedness || (self[type.type_index.not_nil!].shared? ? Sharedness::Shared : Sharedness::Unshared)
+    end
+
+    # Whether something shared may contain *type*. Numbers and vectors always
+    # can, references if what they refer to is shared.
+    def shareable?(type : ValueType) : Bool
+      ref = type.ref_type
+      ref.nil? || !sharedness(ref.heap_type).unshared?
+    end
+
     # Whether heap type *type* is a subtype of *expected*.
     def matches?(type : HeapType, expected : HeapType, expected_types : ResolvedTypes = self) : Bool
       return true if type.bottom?
@@ -40,10 +52,11 @@ module Awsm::Types
         if expected_index = expected.type_index
           canonical.subtype_of?(expected_types[expected_index])
         else
-          canonical.subtype_of?(expected.abstract_type.not_nil!)
+          canonical.subtype_of?(expected.abstract_type.not_nil!) && canonical.shared? == expected.sharedness.try(&.shared?)
         end
       else
         abstract_type = type.abstract_type.not_nil!
+        return false unless type.sharedness.not_nil!.matches?(expected_types.sharedness(expected))
         if expected_index = expected.type_index
           abstract_type.bottom? && abstract_type.top == expected_types[expected_index].abstract_type.top
         else
@@ -114,13 +127,13 @@ module Awsm::Types
 
     # Whether a table of type *type* satisfies an import of *expected*.
     def matches?(type : TableType, expected : TableType, expected_types : ResolvedTypes = self) : Bool
-      matches?(type.limits, expected.limits, expected_types) &&
+      type.shared? == expected.shared? && matches?(type.limits, expected.limits, expected_types) &&
         equivalent?(type.elem_type, expected.elem_type, expected_types)
     end
 
     # Whether a global of type *type* satisfies an import of *expected*.
     def matches?(type : GlobalType, expected : GlobalType, expected_types : ResolvedTypes = self) : Bool
-      return false unless type.mutable == expected.mutable
+      return false unless type.mutable == expected.mutable && type.shared? == expected.shared?
       return equivalent?(type.value_type, expected.value_type, expected_types) if type.mutable
       matches?(type.value_type, expected.value_type, expected_types)
     end

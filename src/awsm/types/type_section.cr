@@ -39,7 +39,7 @@ module Awsm::Types
       first = @types.size
       @types.concat(types)
       @groups << (first...@types.size)
-      if types.size == 1 && (type = types[0]).final? && type.super_types.empty? && (func = type.func_type?)
+      if types.size == 1 && (type = types[0]).final? && !type.shared? && type.super_types.empty? && (func = type.func_type?)
         @plain_functions.put_if_absent(func, first.to_u32)
       end
       self
@@ -58,8 +58,8 @@ module Awsm::Types
       @groups.dup
     end
 
-    # Index of the first type that is exactly *type*: final, without
-    # supertypes, and alone in its recursion group. The text format resolves
+    # Index of the first type that is exactly *type*: final, not shared,
+    # without supertypes, and alone in its recursion group. The text format resolves
     # inline signatures this way.
     def index_of(type : FuncType) : UInt32?
       @plain_functions[type]?
