@@ -18,3 +18,7 @@ require "./awsm/ast/module"
 require "./awsm/ast/index_spaces"
 require "./awsm/runtime/v128"
 require "./awsm/runtime/value"
+
+# WebAssembly in pure Crystal, made of the shards at https://github.com/awsm-cr.
+module Awsm
+end

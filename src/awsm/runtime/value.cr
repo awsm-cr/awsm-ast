@@ -10,6 +10,7 @@ module Awsm::Runtime
   # References to functions, structs, arrays and exceptions are opaque: they
   # come from an instance and can be passed back to one of the same store.
   struct Value
+    # What a value is.
     enum Kind : UInt8
       I32
       I64

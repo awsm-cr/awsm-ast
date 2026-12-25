@@ -1,3 +1,4 @@
+# The syntax tree of a core module. See `AST::Module`.
 module Awsm::AST
   # A saturating float to integer truncation.
   class FcInstruction < Instruction

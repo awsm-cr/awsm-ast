@@ -1,3 +1,4 @@
+# The types of WebAssembly 3.0. See `Types::ValueType`.
 module Awsm::Types
   # A type definition reduced to its identity. Structurally equal definitions
   # from any module resolved through the same `TypeRegistry` share one
