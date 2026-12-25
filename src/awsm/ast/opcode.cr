@@ -1,7 +1,8 @@
 module Awsm::AST
   # Instructions with a one-byte opcode, plus the markers `GcPrefix`,
-  # `FcPrefix` and `SimdPrefix`, which are the `Instruction#opcode` of
-  # instructions identified by a `GcOpcode`, `FcOpcode` or `SimdOpcode`.
+  # `FcPrefix`, `SimdPrefix` and `AtomicPrefix`, which are the
+  # `Instruction#opcode` of instructions identified by a `GcOpcode`, `FcOpcode`,
+  # `SimdOpcode` or `AtomicOpcode`.
   #
   # `Else` and `End` delimit blocks in the binary format and never appear as
   # instructions of their own.
@@ -207,6 +208,8 @@ module Awsm::AST
     FcPrefix = 0xFC
     # Marks a `SimdOpcode` instruction (binary prefix `0xFD`).
     SimdPrefix = 0xFD
+    # Marks an `AtomicOpcode` instruction (binary prefix `0xFE`).
+    AtomicPrefix = 0xFE
 
     # Text format name, for example `"i32.sub"`.
     def to_name : String
@@ -428,6 +431,7 @@ module Awsm::AST
     Opcode::GcPrefix           => "gc prefix",
     Opcode::FcPrefix           => "fc prefix",
     Opcode::SimdPrefix         => "simd prefix",
+    Opcode::AtomicPrefix       => "atomic prefix",
   }
 
   private OPCODE_NAMES_INDEX = OPCODE_NAMES.to_a.reverse!.to_h { |opcode, name| {name, opcode} }

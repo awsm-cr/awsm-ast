@@ -109,7 +109,7 @@ module Awsm::Types
 
     # Whether a memory of type *type* satisfies an import of *expected*.
     def matches?(type : MemType, expected : MemType, expected_types : ResolvedTypes = self) : Bool
-      matches?(type.limits, expected.limits, expected_types)
+      type.shared? == expected.shared? && matches?(type.limits, expected.limits, expected_types)
     end
 
     # Whether a table of type *type* satisfies an import of *expected*.

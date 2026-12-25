@@ -34,9 +34,11 @@ module Awsm::Types
   struct MemType
     # Size limits in pages.
     getter limits : Limits
+    # Whether several threads may access the memory at the same time.
+    getter? shared : Bool
 
     # Creates a memory type.
-    def initialize(@limits : Limits)
+    def initialize(@limits : Limits, @shared : Bool = false)
     end
 
     # Whether the memory uses 64-bit addresses.
@@ -49,9 +51,10 @@ module Awsm::Types
       @limits.index_type
     end
 
-    # Writes the text format form, for example `1 2`.
+    # Writes the text format form, for example `1 2` or `1 2 shared`.
     def to_s(io : IO) : Nil
       io << @limits
+      io << " shared" if shared?
     end
   end
 

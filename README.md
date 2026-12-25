@@ -14,10 +14,11 @@ Use `awsm-ast` directly when building WebAssembly tooling in Crystal — such as
   - Core value types (`i32`, `i64`, `f32`, `f64`, `v128`, `funcref`, `externref`)
   - Wasm 3.0 typed references & GC types (`SubType`, `StructType`, `ArrayType`, `FieldType`, `HeapType`, `RefType`, `TagType`, recursive type groups in a `TypeSection`)
   - `TypeRegistry`, which gives equal types of any number of modules the same identity, and `ResolvedTypes`, which decides subtyping and import matching
-  - `FuncType`, `TableType`, `MemType` (32-bit and `Memory64`), `GlobalType`, `Limits`, `ExternalKind`
+  - `FuncType`, `TableType`, `MemType` (32-bit and `Memory64`, optionally shared between threads), `GlobalType`, `Limits`, `ExternalKind`
 - **Complete Instruction & Module AST (`Awsm::AST`)**:
   - Full core MVP + Wasm 2.0 instruction set (control flow, parametric, variable, table, memory, bulk memory, numeric, saturating truncation, sign-extension)
   - 128-bit SIMD (`0xFD`) and Relaxed SIMD (`0x100..0x113`) instructions (`SimdInstruction`, `SimdOpcode`)
+  - Atomic (`0xFE`) instructions of the threads proposal (`AtomicMemInstruction`, `AtomicFenceInstruction`, `AtomicOpcode`)
   - Wasm 3.0 proposals: Tail Calls (`return_call`, `return_call_indirect`, `return_call_ref`), Exception Handling (`tag`, `throw`, `throw_ref`, `try_table`), Typed Function References (`call_ref`), Multi-Memory, Memory64, and WasmGC (`0xFB` struct/array/i31/cast instructions)
   - Full `AST::Module` model (types, imports, functions, tables, memories, globals, tags, exports, start, elements, data, custom sections) with JSON serialization
 - **Unboxed Runtime Value & SIMD Primitives**:

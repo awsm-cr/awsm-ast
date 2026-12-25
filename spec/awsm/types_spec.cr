@@ -82,6 +82,18 @@ describe Awsm::Types::MemType do
     mem_type = Awsm::Types::MemType.new(Awsm::Types::Limits.new(1_u32, 10_u32))
     mem_type.limits.min.should eq(1_u32)
     mem_type.limits.max.should eq(10_u32)
+    mem_type.shared?.should be_false
+    mem_type.to_s.should eq("1 10")
+  end
+
+  it "only matches a memory that is shared the same way" do
+    types = Awsm::Types::TypeRegistry.new.resolve(Awsm::Types::TypeSection.new)
+    limits = Awsm::Types::Limits.new(1, 10)
+    shared = Awsm::Types::MemType.new(limits, shared: true)
+    shared.to_s.should eq("1 10 shared")
+    types.matches?(shared, shared).should be_true
+    types.matches?(shared, Awsm::Types::MemType.new(limits)).should be_false
+    types.matches?(Awsm::Types::MemType.new(limits), shared).should be_false
   end
 end
 

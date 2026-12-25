@@ -67,7 +67,8 @@ module Awsm::AST
   # ```
   abstract class Instruction
     # The opcode byte. Instructions that share a prefix byte report one of
-    # `Opcode::GcPrefix`, `Opcode::FcPrefix` or `Opcode::SimdPrefix`.
+    # `Opcode::GcPrefix`, `Opcode::FcPrefix`, `Opcode::SimdPrefix` or
+    # `Opcode::AtomicPrefix`.
     getter opcode : Opcode
 
     # Creates an instruction with the given opcode.
