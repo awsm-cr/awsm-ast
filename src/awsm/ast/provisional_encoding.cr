@@ -16,7 +16,8 @@ module Awsm::AST
     MEMORY_WAIT32 = 0x0B_u32
     # `memory.wait64`, after the prefix `0xFE`. An index of a memory follows.
     MEMORY_WAIT64 = 0x0C_u32
-    # Set in the mutability of a global of which every thread has its own.
-    THREAD_LOCAL = 0x04_u8
+    # Set in the mutability of a global of which every thread has its own. `0x04` is what
+    # the tests of the standard use for a byte that means nothing.
+    THREAD_LOCAL = 0x08_u8
   end
 end
