@@ -7,7 +7,7 @@ module Awsm::Runtime
   # Awsm::Value.extern_ref(7).as_extern_ref # => 7
   # ```
   #
-  # References to functions, structs, arrays and exceptions are opaque: they
+  # References to functions, structs, arrays, exceptions and wait queues are opaque: they
   # come from an instance and can be passed back to one of the same store.
   struct Value
     # What a value is.
@@ -25,6 +25,8 @@ module Awsm::Runtime
       StructRef
       ArrayRef
       ExnRef
+      # From the shared-everything-threads proposal.
+      WaitQueueRef
 
       # Whether this is a reference.
       def ref? : Bool
@@ -61,8 +63,8 @@ module Awsm::Runtime
       new(Kind::V128, value.lo, Pointer(Void).new(value.hi))
     end
 
-    # The null reference of a hierarchy: `FuncRef`, `ExternRef`, `AnyRef` or
-    # `ExnRef`.
+    # The null reference of a hierarchy: `FuncRef`, `ExternRef`, `AnyRef`, `ExnRef`
+    # or `WaitQueueRef`.
     def self.null(kind : Kind) : Value
       raise ArgumentError.new("#{kind} is not a reference") unless kind.ref?
       new(kind, 0_u64)

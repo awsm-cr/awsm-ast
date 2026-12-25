@@ -6,6 +6,8 @@ module Awsm::AST
     Fence
     # Tells the processor that the thread is waiting in a loop.
     Pause
+    # Makes everything written so far visible before a reference to it.
+    Publish
     Load
     Store
     Add
@@ -31,7 +33,9 @@ module Awsm::AST
     MemoryAtomicWait64 = 0x02
     AtomicFence        = 0x03
     # From the shared-everything-threads proposal.
-    Pause                  = 0x04
+    Pause = 0x04
+    # From the shared-everything-threads proposal.
+    Publish                = 0x0F
     I32AtomicLoad          = 0x10
     I64AtomicLoad          = 0x11
     I32AtomicLoad8U        = 0x12
@@ -103,6 +107,7 @@ module Awsm::AST
       when .memory_atomic_wait32?, .memory_atomic_wait64? then AtomicOperation::Wait
       when .atomic_fence?                                 then AtomicOperation::Fence
       when .pause?                                        then AtomicOperation::Pause
+      when .publish?                                      then AtomicOperation::Publish
       else                                                     AtomicOperation.new(AtomicOperation::Load.value + group)
       end
     end
@@ -111,19 +116,19 @@ module Awsm::AST
     # many waiters to wake for `memory.atomic.notify`.
     def value_type : Types::ValueType
       case self
-      when .memory_atomic_notify?, .memory_atomic_wait32?, .atomic_fence?, .pause? then Types::ValueType::I32
-      when .memory_atomic_wait64?                                                  then Types::ValueType::I64
-      else                                                                              width.in?(0, 2, 3) ? Types::ValueType::I32 : Types::ValueType::I64
+      when .memory_atomic_notify?, .memory_atomic_wait32?, .atomic_fence?, .pause?, .publish? then Types::ValueType::I32
+      when .memory_atomic_wait64?                                                             then Types::ValueType::I64
+      else                                                                                         width.in?(0, 2, 3) ? Types::ValueType::I32 : Types::ValueType::I64
       end
     end
 
     # Number of bytes accessed, to which the address has to be aligned. `nil`
-    # for `atomic.fence` and `pause`.
+    # for `atomic.fence`, `pause` and `publish`.
     def access_size : Int32?
       case self
       when .memory_atomic_notify?, .memory_atomic_wait32? then 4
       when .memory_atomic_wait64?                         then 8
-      when .atomic_fence?, .pause?                        then nil
+      when .atomic_fence?, .pause?, .publish?             then nil
       else                                                     ACCESS_SIZES[width]
       end
     end

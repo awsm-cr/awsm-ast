@@ -1,18 +1,23 @@
 module Awsm::Types
   # Abstract heap types. Each member's value is its one-byte binary encoding.
+  #
+  # The two for wait queues are from the shared-everything-threads proposal, with the
+  # numbers that V8 and Binaryen use.
   enum AbstractHeapType : UInt8
-    Exn      = 0x69
-    Array    = 0x6A
-    Struct   = 0x6B
-    I31      = 0x6C
-    Eq       = 0x6D
-    Any      = 0x6E
-    Extern   = 0x6F
-    Func     = 0x70
-    None     = 0x71
-    NoExtern = 0x72
-    NoFunc   = 0x73
-    NoExn    = 0x74
+    NoWaitQueue = 0x5B
+    WaitQueue   = 0x5C
+    Exn         = 0x69
+    Array       = 0x6A
+    Struct      = 0x6B
+    I31         = 0x6C
+    Eq          = 0x6D
+    Any         = 0x6E
+    Extern      = 0x6F
+    Func        = 0x70
+    None        = 0x71
+    NoExtern    = 0x72
+    NoFunc      = 0x73
+    NoExn       = 0x74
 
     # Text format keyword, for example `"nofunc"`.
     def to_wat : String
@@ -29,36 +34,39 @@ module Awsm::Types
     # for example `"funcref"` or `"nullfuncref"`.
     def shorthand : String
       case self
-      in Exn, Array, Struct, I31, Eq, Any, Extern, Func then "#{to_wat}ref"
-      in None                                           then "nullref"
-      in NoExtern                                       then "nullexternref"
-      in NoFunc                                         then "nullfuncref"
-      in NoExn                                          then "nullexnref"
+      in Exn, Array, Struct, I31, Eq, Any, Extern, Func, WaitQueue then "#{to_wat}ref"
+      in None                                                      then "nullref"
+      in NoExtern                                                  then "nullexternref"
+      in NoFunc                                                    then "nullfuncref"
+      in NoExn                                                     then "nullexnref"
+      in NoWaitQueue                                               then "nullwaitqueueref"
       end
     end
 
     # The top type of the hierarchy this type belongs to: `Any`, `Func`,
-    # `Extern` or `Exn`.
+    # `Extern`, `Exn` or `WaitQueue`.
     def top : AbstractHeapType
       case self
       in Any, Eq, I31, Struct, Array, None then Any
       in Func, NoFunc                      then Func
       in Extern, NoExtern                  then Extern
       in Exn, NoExn                        then Exn
+      in WaitQueue, NoWaitQueue            then WaitQueue
       end
     end
 
     # The bottom type of the hierarchy this type belongs to.
     def bottom : AbstractHeapType
       case top
-      when Func   then NoFunc
-      when Extern then NoExtern
-      when Exn    then NoExn
-      else             None
+      when Func      then NoFunc
+      when Extern    then NoExtern
+      when Exn       then NoExn
+      when WaitQueue then NoWaitQueue
+      else                None
       end
     end
 
-    # Whether this type is one of the four uninhabited bottom types.
+    # Whether this type is one of the five uninhabited bottom types.
     def bottom? : Bool
       self == bottom
     end
@@ -273,18 +281,20 @@ module Awsm::Types
     F64  = new(0x7C_u8)
     V128 = new(0x7B_u8)
 
-    FuncRef       = ref(AbstractHeapType::Func)
-    ExternRef     = ref(AbstractHeapType::Extern)
-    AnyRef        = ref(AbstractHeapType::Any)
-    EqRef         = ref(AbstractHeapType::Eq)
-    I31Ref        = ref(AbstractHeapType::I31)
-    StructRef     = ref(AbstractHeapType::Struct)
-    ArrayRef      = ref(AbstractHeapType::Array)
-    ExnRef        = ref(AbstractHeapType::Exn)
-    NullRef       = ref(AbstractHeapType::None)
-    NullExternRef = ref(AbstractHeapType::NoExtern)
-    NullFuncRef   = ref(AbstractHeapType::NoFunc)
-    NullExnRef    = ref(AbstractHeapType::NoExn)
+    FuncRef          = ref(AbstractHeapType::Func)
+    ExternRef        = ref(AbstractHeapType::Extern)
+    AnyRef           = ref(AbstractHeapType::Any)
+    EqRef            = ref(AbstractHeapType::Eq)
+    I31Ref           = ref(AbstractHeapType::I31)
+    StructRef        = ref(AbstractHeapType::Struct)
+    ArrayRef         = ref(AbstractHeapType::Array)
+    ExnRef           = ref(AbstractHeapType::Exn)
+    NullRef          = ref(AbstractHeapType::None)
+    NullExternRef    = ref(AbstractHeapType::NoExtern)
+    NullFuncRef      = ref(AbstractHeapType::NoFunc)
+    NullExnRef       = ref(AbstractHeapType::NoExn)
+    WaitQueueRef     = ref(AbstractHeapType::WaitQueue)
+    NullWaitQueueRef = ref(AbstractHeapType::NoWaitQueue)
 
     {% for name, tag in {i32: 0x7F, i64: 0x7E, f32: 0x7D, f64: 0x7C, v128: 0x7B} %}
       # Whether this is `{{name}}`.
@@ -295,7 +305,8 @@ module Awsm::Types
 
     {% for name, heap in {func: "Func", extern: "Extern", any: "Any", eq: "Eq", i31: "I31", struct: "Struct",
                           array: "Array", exn: "Exn", null: "None", null_extern: "NoExtern",
-                          null_func: "NoFunc", null_exn: "NoExn"} %}
+                          null_func: "NoFunc", null_exn: "NoExn", wait_queue: "WaitQueue",
+                          null_wait_queue: "NoWaitQueue"} %}
       # Whether this is exactly the nullable reference to the abstract
       # `{{heap.id}}` heap type.
       def {{name.id}}_ref? : Bool

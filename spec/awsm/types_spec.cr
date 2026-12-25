@@ -25,7 +25,7 @@ describe Awsm::Types::ValueType do
     expect_raises(Awsm::Error::ValidationError) { VT::I32.ref_type! }
     expect_raises(Awsm::Error::ParseError) { concrete.to_byte }
     expect_raises(Awsm::Error::ParseError) { VT.from_byte(0x64) }
-    {% for name in %w(i32 i64 f32 f64 v128 func_ref extern_ref any_ref eq_ref i31_ref struct_ref array_ref exn_ref null_ref null_extern_ref null_func_ref null_exn_ref) %}
+    {% for name in %w(i32 i64 f32 f64 v128 func_ref extern_ref any_ref eq_ref i31_ref struct_ref array_ref exn_ref null_ref null_extern_ref null_func_ref null_exn_ref wait_queue_ref null_wait_queue_ref) %}
       VT::{{name.camelcase.id}}.{{name.id}}?.should be_true
       VT.from_byte(VT::{{name.camelcase.id}}.to_byte).should eq(VT::{{name.camelcase.id}})
     {% end %}

@@ -43,7 +43,30 @@ describe Awsm::Types::Sharedness do
     shared(struct_type(T::ValueType::I32)).to_s.should eq("shared struct [i32]")
     T::GlobalType.new(T::ValueType::I32, true, shared: true).to_s.should eq("(shared mut i32)")
     T::GlobalType.new(T::ValueType::I32, false, shared: true).to_s.should eq("(shared i32)")
+    T::GlobalType.new(T::ValueType::I32, true, thread_local: true).to_s.should eq("(thread_local mut i32)")
+    T::GlobalType.new(T::ValueType::I32, false, thread_local: true).to_s.should eq("(thread_local i32)")
+    T::ValueType.ref(Abstract::WaitQueue, false, Shared::Shared).to_s.should eq("(ref (shared waitqueue))")
     T::TableType.new(T::Limits.new(1), T::ValueType::FuncRef, shared: true).to_s.should eq("shared 1 funcref")
+  end
+
+  it "does not let a global be both shared and thread-local" do
+    expect_raises(Awsm::Error::ValidationError, "either shared or thread-local") do
+      T::GlobalType.new(T::ValueType::I32, true, shared: true, thread_local: true)
+    end
+  end
+
+  it "keeps wait queues in a hierarchy of their own" do
+    Abstract::NoWaitQueue.subtype_of?(Abstract::WaitQueue).should be_true
+    Abstract::WaitQueue.subtype_of?(Abstract::NoWaitQueue).should be_false
+    Abstract::WaitQueue.subtype_of?(Abstract::Any).should be_false
+    Abstract::None.subtype_of?(Abstract::WaitQueue).should be_false
+    Abstract::WaitQueue.top.should eq(Abstract::WaitQueue)
+    Abstract::WaitQueue.bottom.should eq(Abstract::NoWaitQueue)
+    Abstract::NoWaitQueue.bottom?.should be_true
+    # As V8 and Binaryen encode them.
+    T::ValueType::WaitQueueRef.to_byte.should eq(0x5C)
+    T::ValueType.from_byte(0x5B_u8).to_s.should eq("nullwaitqueueref")
+    Abstract.from_wat("waitqueue").should eq(Abstract::WaitQueue)
   end
 
   it "has no one-byte encoding" do
@@ -75,6 +98,11 @@ describe Awsm::Types::Sharedness do
     types.matches?(T::TableType.new(limits, element, true), T::TableType.new(limits, element)).should be_false
     i32 = T::ValueType::I32
     types.matches?(T::GlobalType.new(i32, true, true), T::GlobalType.new(i32, true, true)).should be_true
+    types.matches?(T::GlobalType.new(i32, true, thread_local: true), T::GlobalType.new(i32, true, thread_local: true)).should be_true
+    {T::GlobalType.new(i32, true), T::GlobalType.new(i32, true, shared: true)}.each do |other|
+      types.matches?(T::GlobalType.new(i32, true, thread_local: true), other).should be_false
+      types.matches?(other, T::GlobalType.new(i32, true, thread_local: true)).should be_false
+    end
     types.matches?(T::GlobalType.new(i32, true, true), T::GlobalType.new(i32, true)).should be_false
   end
 

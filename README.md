@@ -19,7 +19,7 @@ Use `awsm-ast` directly when building WebAssembly tooling in Crystal — such as
   - Full core MVP + Wasm 2.0 instruction set (control flow, parametric, variable, table, memory, bulk memory, numeric, saturating truncation, sign-extension)
   - 128-bit SIMD (`0xFD`) and Relaxed SIMD (`0x100..0x113`) instructions (`SimdInstruction`, `SimdOpcode`)
   - Atomic (`0xFE`) instructions of the threads proposal (`AtomicMemInstruction`, `AtomicFenceInstruction`, `AtomicOpcode`)
-  - Shared types and the instructions (`AtomicObjectInstruction`) of the unfinished [shared-everything-threads](https://github.com/WebAssembly/shared-everything-threads) proposal
+  - Shared types, thread-local globals, wait queues and the instructions (`AtomicObjectInstruction`, `WaitQueueInstruction`, `PublishInstruction`) of the unfinished [shared-everything-threads](https://github.com/WebAssembly/shared-everything-threads) proposal. `ProvisionalEncoding` has the encodings that nobody but awsm uses
   - Wasm 3.0 proposals: Tail Calls (`return_call`, `return_call_indirect`, `return_call_ref`), Exception Handling (`tag`, `throw`, `throw_ref`, `try_table`), Typed Function References (`call_ref`), Multi-Memory, Memory64, and WasmGC (`0xFB` struct/array/i31/cast instructions)
   - Full `AST::Module` model (types, imports, functions, tables, memories, globals, tags, exports, start, elements, data, custom sections) with JSON serialization
 - **Unboxed Runtime Value & SIMD Primitives**:

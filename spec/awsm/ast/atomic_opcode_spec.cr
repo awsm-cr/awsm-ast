@@ -3,15 +3,15 @@ require "../../spec_helper"
 private alias AtomicOpcode = Awsm::AST::AtomicOpcode
 
 describe AtomicOpcode do
-  it "has the names and encodings of the threads proposal, and pause" do
+  it "has the names and encodings of the threads proposal, pause and publish" do
     {
       0x00 => "memory.atomic.notify", 0x01 => "memory.atomic.wait32", 0x02 => "memory.atomic.wait64",
-      0x03 => "atomic.fence", 0x04 => "pause", 0x10 => "i32.atomic.load", 0x16 => "i64.atomic.load32_u",
+      0x03 => "atomic.fence", 0x04 => "pause", 0x0F => "publish", 0x10 => "i32.atomic.load", 0x16 => "i64.atomic.load32_u",
       0x17 => "i32.atomic.store", 0x19 => "i32.atomic.store8", 0x1E => "i32.atomic.rmw.add",
       0x28 => "i32.atomic.rmw16.sub_u", 0x32 => "i64.atomic.rmw32.and_u", 0x34 => "i64.atomic.rmw.or",
       0x3E => "i64.atomic.rmw8.xor_u", 0x41 => "i32.atomic.rmw.xchg", 0x4E => "i64.atomic.rmw32.cmpxchg_u",
     }.each { |code, name| AtomicOpcode.new(code.to_u32).to_name.should eq(name) }
-    AtomicOpcode.values.size.should eq(68)
+    AtomicOpcode.values.size.should eq(69)
     AtomicOpcode.each { |opcode| AtomicOpcode.from_name(opcode.to_name).should eq(opcode) }
     AtomicOpcode.from_name("i32.atomic.rmw.nand").should be_nil
   end

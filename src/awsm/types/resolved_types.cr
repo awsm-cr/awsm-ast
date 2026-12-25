@@ -133,7 +133,7 @@ module Awsm::Types
 
     # Whether a global of type *type* satisfies an import of *expected*.
     def matches?(type : GlobalType, expected : GlobalType, expected_types : ResolvedTypes = self) : Bool
-      return false unless type.mutable == expected.mutable && type.shared? == expected.shared?
+      return false unless type.mutable == expected.mutable && type.shared? == expected.shared? && type.thread_local? == expected.thread_local?
       return equivalent?(type.value_type, expected.value_type, expected_types) if type.mutable
       matches?(type.value_type, expected.value_type, expected_types)
     end

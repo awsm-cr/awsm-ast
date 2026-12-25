@@ -96,18 +96,25 @@ module Awsm::Types
     getter mutable : Bool
     # Whether several threads may use the global at the same time.
     getter? shared : Bool
+    # Whether every thread has a value of its own.
+    getter? thread_local : Bool
 
-    # Creates a global type.
-    def initialize(@value_type : ValueType, @mutable : Bool, @shared : Bool = false)
+    # Creates a global type. One that is both *shared* and *thread_local* raises
+    # `Error::ValidationError`.
+    def initialize(@value_type : ValueType, @mutable : Bool, @shared : Bool = false, @thread_local : Bool = false)
+      raise Error::ValidationError.new("a global is either shared or thread-local") if shared && thread_local
     end
 
-    # Writes the text format form, for example `(mut i32)` or `(shared mut i32)`.
+    # Writes the text format form, for example `(mut i32)`, `(shared mut i32)` or
+    # `(thread_local mut i32)`.
     def to_s(io : IO) : Nil
-      io << '(' if @mutable || shared?
+      parentheses = @mutable || shared? || thread_local?
+      io << '(' if parentheses
       io << "shared " if shared?
+      io << "thread_local " if thread_local?
       io << "mut " if @mutable
       io << @value_type
-      io << ')' if @mutable || shared?
+      io << ')' if parentheses
     end
   end
 
