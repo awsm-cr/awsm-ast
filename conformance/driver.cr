@@ -171,6 +171,17 @@ module Driver
     end
   end
 
+  # An empty directory for what programs generate: creates it, or deletes the files in it,
+  # so that those of the last run do not count.
+  def empty(directory : String) : String
+    Dir.mkdir_p(directory)
+    Dir.each_child(directory) do |name|
+      path = File.join(directory, name)
+      File.delete(path) if File.file?(path)
+    end
+    directory
+  end
+
   # Prints failures, up to *most* of them.
   def report(failures : Enumerable(String), most : Int32 = 40) : Nil
     failures.first(most).each { |failure| puts "FAILED #{failure}" }
