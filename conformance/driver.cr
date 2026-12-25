@@ -37,6 +37,9 @@ module Driver
     end
   end
 
+  # How long output may take to end after a program was stopped.
+  private PATIENCE = 2.seconds
+
   # Runs a program to its end, or for *timeout* at most.
   def run(command : String, arguments : Enumerable(String) = [] of String, *, input : String | Bytes | Nil = nil,
           timeout : Time::Span = 10.minutes, env : Process::Env = nil, chdir : String? = nil) : Outcome
@@ -67,7 +70,13 @@ module Driver
       status = result[0]
     when timeout(timeout)
       process.signal(:kill) unless process.terminated?
-      result = ended.receive
+      select
+      when result = ended.receive
+      when timeout(PATIENCE)
+        # A process that it started has its pipes, and still runs.
+        {process.input?, process.output, process.error}.each { |pipe| pipe.try(&.close) }
+        result = ended.receive
+      end
       status = nil
     end
     Outcome.new(status, result[1], String.new(result[2]).scrub)
@@ -78,7 +87,11 @@ module Driver
     channel = Channel(Bytes).new(1)
     spawn do
       bytes = IO::Memory.new
-      IO.copy(io, bytes)
+      begin
+        IO.copy(io, bytes)
+      rescue IO::Error
+        # `run` closed it.
+      end
       channel.send(bytes.to_slice)
     end
     channel
