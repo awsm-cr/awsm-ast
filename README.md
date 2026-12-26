@@ -40,6 +40,7 @@ Add `awsm-ast` to your `shard.yml`:
 dependencies:
   awsm-ast:
     github: awsm-cr/awsm-ast
+    version: ~> 0.1.0
 ```
 
 Run `shards install`.
